@@ -184,6 +184,33 @@ input[type="radio"] {
   .opt {
     @apply inline-flex min-h-10 items-center rounded-md border border-line-strong px-3.5 py-1.5 text-left text-[15px] leading-snug transition-colors hover:border-brand hover:text-brand-hover active:translate-y-px disabled:pointer-events-none disabled:opacity-40;
   }
+  /* The one dark surface: product stage and code panes. Paper cards sit on it without borders or shadows. */
+  .stage {
+    @apply bg-ink text-slate-300;
+    scrollbar-color: var(--color-slate-700) transparent;
+    scrollbar-width: thin;
+  }
+  .stage :focus-visible {
+    outline-color: var(--color-cyan-400);
+  }
+  .stage-label {
+    @apply text-meta font-medium text-slate-400;
+  }
+  .stage-rule {
+    @apply border-slate-800;
+  }
+  .tok-key {
+    @apply text-slate-400;
+  }
+  .tok-str {
+    @apply text-slate-100;
+  }
+  .tok-num {
+    @apply text-cyan-300;
+  }
+  .tok-punc {
+    @apply text-slate-500;
+  }
 }
 
 @layer base {

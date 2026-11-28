@@ -1,7 +1,13 @@
 "use client";
 
-import { PanelRight, SendHorizontal, SquarePen } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { SendHorizontal, SquarePen } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { Block, Tap, TurnInput, TurnRecord } from "@/lib/agent/types";
 import { SKU_BY_ID } from "@/lib/catalog";
 import { BlockView } from "./blocks";
@@ -46,6 +52,39 @@ function tapLabel(tap: Tap, before: Block[]): string {
   return TAP_LABEL[tap.kind];
 }
 
+const WIDE = "(min-width: 1024px)";
+
+function watchWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+// The side panel is drawn filled while it is open, so the state reads without the label.
+function StepsIcon({ panelClass }: { panelClass: string }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M14 3v18" />
+      <path
+        d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"
+        fill="currentColor"
+        className={panelClass}
+      />
+    </svg>
+  );
+}
+
 // A tap echoes the label the customer pressed, which lives in the reply before it.
 function Bubble({ input, before }: { input: TurnInput; before?: TurnRecord }) {
   return (
@@ -63,8 +102,14 @@ export function Chat() {
   const [sending, setSending] = useState<TurnInput | null>(null);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState("");
-  // null keeps the CSS default: steps open on large screens, closed on small ones.
-  const [stepsOpen, setStepsOpen] = useState<boolean | null>(null);
+  // Until hydration the width is unknown, so null leaves open or closed to CSS.
+  const wide = useSyncExternalStore<boolean | null>(
+    watchWide,
+    () => window.matchMedia(WIDE).matches,
+    () => null,
+  );
+  const [stepsChoice, setStepsChoice] = useState<boolean | null>(null);
+  const stepsOpen = stepsChoice ?? wide;
   const endRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
 
@@ -147,12 +192,24 @@ export function Chat() {
   };
   const sendTap = (tap: Tap) => send({ type: "tap", tap });
   const toggleSteps = () =>
-    setStepsOpen(
-      (open) => !(open ?? window.matchMedia("(min-width: 1024px)").matches),
-    );
+    setStepsChoice((choice) => !(choice ?? window.matchMedia(WIDE).matches));
   const shop = data?.shop;
-  const stepsClass =
-    stepsOpen === null ? "hidden lg:block" : stepsOpen ? "block" : "hidden";
+  const whenOpen =
+    stepsOpen === null ? "max-lg:hidden" : stepsOpen ? "" : "hidden";
+  const whenClosed =
+    stepsOpen === null ? "lg:hidden" : stepsOpen ? "hidden" : "";
+  const stepsButtonLook =
+    stepsOpen === null
+      ? "lg:border-brand lg:bg-brand-wash lg:text-brand-hover lg:hover:border-brand lg:hover:bg-brand-wash"
+      : stepsOpen
+        ? "border-brand bg-brand-wash text-brand-hover hover:border-brand hover:bg-brand-wash"
+        : "";
+  const stepsLabel =
+    stepsOpen === null
+      ? "Agent steps"
+      : stepsOpen
+        ? "Hide steps"
+        : "Show steps";
 
   return (
     <div className="flex h-dvh flex-col">
@@ -169,13 +226,15 @@ export function Chat() {
         </button>
         <button
           type="button"
-          className="btn-ghost btn-sm px-2 sm:px-3"
-          aria-label="Toggle agent steps"
-          aria-pressed={stepsOpen ?? undefined}
+          className={`btn-ghost btn-sm px-2 sm:min-w-[7.5rem] sm:px-3 ${stepsButtonLook}`}
+          aria-label={stepsLabel}
+          aria-expanded={stepsOpen ?? undefined}
+          aria-controls="agent-steps"
           onClick={toggleSteps}
         >
-          <PanelRight size={14} strokeWidth={1.75} />
-          <span className="hidden sm:inline">Agent steps</span>
+          <StepsIcon panelClass={whenOpen} />
+          <span className={`max-sm:hidden ${whenOpen}`}>Hide steps</span>
+          <span className={`max-sm:hidden ${whenClosed}`}>Show steps</span>
         </button>
       </Header>
 
@@ -288,7 +347,8 @@ export function Chat() {
         </section>
 
         <aside
-          className={`${stepsClass} max-h-[42dvh] shrink-0 overflow-y-auto border-t border-line lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l`}
+          id="agent-steps"
+          className={`${whenOpen} max-h-[42dvh] shrink-0 overflow-y-auto border-t border-line lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l`}
         >
           <div className="sticky top-0 z-10 border-b border-line bg-paper px-4 py-3">
             <h2 className="text-[15px] font-medium">Agent steps</h2>

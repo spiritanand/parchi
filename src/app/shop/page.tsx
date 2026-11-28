@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/nav";
-import { CATALOG, priceLabel, qtyLabel, SHOP } from "@/lib/catalog";
+import { CATALOG, qtyLabel, SHOP } from "@/lib/catalog";
 import { listOrders } from "@/lib/orders";
 import { getOutOfStock } from "@/lib/stock";
-import { markPacked, setStock } from "./actions";
+import { markPacked } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
 import { ResetButton } from "./reset-button";
+import { type StockRow, StockTable } from "./stock-table";
 import { SubmitButton } from "./submit-button";
 
 export const dynamic = "force-dynamic";
@@ -43,10 +44,16 @@ export default async function Shop() {
   const todayTotal = orders
     .filter((o) => dayFormat.format(o.createdAt) === today)
     .reduce((sum, o) => sum + o.total, 0);
-  const stock = [
-    ...CATALOG.filter((s) => outOfStock.has(s.id)),
-    ...CATALOG.filter((s) => !outOfStock.has(s.id)),
-  ];
+  const stockRows: StockRow[] = CATALOG.map((s) => ({
+    id: s.id,
+    name: s.name,
+    hi: s.hi,
+    aliases: s.aliases,
+    group: s.group,
+    unit: s.unit,
+    price: s.price,
+    inStock: !outOfStock.has(s.id),
+  }));
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -140,44 +147,11 @@ export default async function Shop() {
         <section className="section sm:pt-12">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-5">
             <h2 className="text-heading">Stock</h2>
-            <p className="text-sm text-muted tabular-nums">
-              {outOfStock.size} out of stock · {CATALOG.length} items. Press a
-              status to flip it; the order desk reads it on every message.
+            <p className="text-sm text-muted">
+              The order desk reads stock on every message.
             </p>
           </div>
-          <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-            {stock.map((sku) => {
-              const out = outOfStock.has(sku.id);
-              return (
-                <li
-                  key={sku.id}
-                  className="flex h-11 items-center gap-3 border-b border-line"
-                >
-                  <span
-                    className={`min-w-0 flex-1 truncate text-[15px] ${out ? "text-muted" : ""}`}
-                    title={`${sku.name} · ${sku.hi}`}
-                  >
-                    {sku.name}
-                  </span>
-                  <span className="shrink-0 font-mono text-meta text-muted tabular-nums">
-                    {priceLabel(sku)}
-                  </span>
-                  <form
-                    action={setStock.bind(null, sku.id, out)}
-                    className="flex w-[6.25rem] shrink-0 justify-end"
-                  >
-                    <SubmitButton
-                      className={`${out ? "chip-bad hover:bg-rose-100" : "chip-ok hover:bg-emerald-100"} transition-colors`}
-                      label={`Mark ${sku.name} ${out ? "in stock" : "out of stock"}`}
-                    >
-                      <span className="dot" />
-                      {out ? "Out of stock" : "In stock"}
-                    </SubmitButton>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
+          <StockTable rows={stockRows} />
         </section>
       </main>
     </div>

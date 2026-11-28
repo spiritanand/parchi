@@ -1,6 +1,7 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { Header } from "@/components/nav";
+import { ApiPanel } from "./api-panel";
 import { Preview } from "./preview";
 
 const bleed = "-mx-(--rail-pad)";
@@ -45,16 +46,10 @@ const AGENT_STEPS = [
   "Send the token to place the order. It lands on the shop board.",
 ];
 
-const API_SAMPLE = `→ { "phone": "9876543210",
-    "message": "2 kilo aata aur ek Amul butter" }
-← { "reply": "Ho gaya. Atta (loose) 2 kg aur Amul Butter…",
-    "cart": { "total": 150 } }
-
-→ { "phone": "9876543210", "message": "bill bana do" }
-← { "bill": { "total": 150, "confirm_token": 2 } }
-
-→ { "phone": "9876543210", "confirm": 2 }
-← { "order": { "id": "R6Y9Q", "total": 150 } }`;
+const AGENT_LINKS = [
+  { href: "/llms.txt", detail: "Instructions an agent can read" },
+  { href: "/api/v1/catalog", detail: "Catalog and stock as JSON" },
+];
 
 const FACTS = [
   { term: "Model", detail: "openai/gpt-oss-120b", mono: true },
@@ -138,9 +133,7 @@ export function Landing() {
               shop.
             </p>
           </div>
-          <div
-            className={`${cell} flex items-center justify-center border-t border-line bg-wash py-10 sm:py-12 lg:border-t-0 lg:border-l`}
-          >
+          <div className="stage flex items-center justify-center px-5 py-10 lg:py-9">
             <Preview />
           </div>
         </section>
@@ -282,23 +275,36 @@ export function Landing() {
                   </li>
                 ))}
               </ol>
-              <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-                <a className="link" href="/llms.txt">
-                  Instructions an agent can read
-                </a>
-                <a className="link" href="/api/v1/catalog">
-                  Catalog and stock as JSON
-                </a>
+              <ul className="mt-8 flex flex-col gap-1">
+                {AGENT_LINKS.map((link) => (
+                  <li key={link.href}>
+                    <a
+                      href={link.href}
+                      className="group -mx-2 flex min-h-10 items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-wash"
+                    >
+                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                        <span className="font-mono text-meta whitespace-nowrap text-ink">
+                          <span className="text-brand">GET</span> {link.href}
+                        </span>
+                        <span className="text-sm text-muted">
+                          {link.detail}
+                        </span>
+                      </span>
+                      <ArrowUpRight
+                        size={14}
+                        strokeWidth={1.75}
+                        aria-hidden
+                        className="shrink-0 text-muted transition-colors group-hover:text-brand"
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-6 max-w-md text-meta text-muted">
+                The phone number is not verified yet. This is an open demo API.
               </p>
             </div>
-            <div className="min-w-0 self-start rounded-lg border border-line bg-wash">
-              <p className="border-b border-line px-4 py-2.5 font-mono text-meta text-muted">
-                POST /api/v1/message
-              </p>
-              <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed text-ink">
-                {API_SAMPLE}
-              </pre>
-            </div>
+            <ApiPanel />
           </div>
         </section>
 
