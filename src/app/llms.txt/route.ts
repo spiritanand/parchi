@@ -22,6 +22,8 @@ Content-Type: application/json
 
 Prices, stock and totals are computed by the shop's code, never by a language model. A bill must be confirmed in a separate call from the one that produced it.
 
+Errors come back as {"error": ...} with a non-200 status: 400 invalid_input or invalid_phone (fix the request), 409 busy_retry (another call for the same number was running), 503 model_unavailable (the message could not be read; nothing changed) or 503 server_error (the database failed). On 409 or 503, send the same call again after a few seconds.
+
 ## Read the catalog
 
 GET ${origin}/api/v1/catalog

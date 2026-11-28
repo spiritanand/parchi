@@ -53,7 +53,7 @@ function named(
 }
 
 const hinglish: Templates = {
-  added: (items) => `Ho gaya. ${joinWith(items, "aur")} cart mein daal diya.`,
+  added: (items) => `Ho gaya. Cart mein daal diya: ${joinWith(items, "aur")}.`,
   which: (said) =>
     said ? `${said} mein kaun sa chahiye?` : "Kaun sa chahiye?",
   outOfStockWithSubs: (name) =>
@@ -63,19 +63,20 @@ const hinglish: Templates = {
     named(
       said,
       (s) =>
-        `${joinWith(quoted(s), "aur")} hamare paas nahi ${s.length > 1 ? "milte" : "milta"}.`,
-      "Yeh hamare paas nahi milta.",
+        `${joinWith(quoted(s), "aur")} hamare paas nahi ${s.length > 1 ? "hain" : "hai"}.`,
+      "Yeh hamare paas nahi hai.",
     ),
   badQty: (name, unit) =>
     unit === "kg"
-      ? `${name} itna nahi mil sakta. 250 g se 25 kg tak, paav kilo ke hisaab se bataiye.`
-      : `${name} itna nahi mil sakta. 1 se 24 tak poori ginti mein bataiye.`,
-  removed: (names) => `${joinWith(names, "aur")} cart se hata diya.`,
-  updated: (items) => `Theek hai, ab cart mein ${joinWith(items, "aur")} hai.`,
+      ? `${name} ki itni quantity nahi mil sakti. 250 g se 25 kg tak, paav kilo ke hisaab se bataiye.`
+      : `${name} ki itni quantity nahi mil sakti. 1 se 24 tak ka poora number bataiye.`,
+  removed: (names) => `Cart se hata diya: ${joinWith(names, "aur")}.`,
+  updated: (items) => `Theek hai, ab cart mein: ${joinWith(items, "aur")}.`,
   notInCart: (said) =>
     named(
       said,
-      (s) => `${joinWith(quoted(s), "aur")} abhi cart mein nahi hai.`,
+      (s) =>
+        `${joinWith(quoted(s), "aur")} abhi cart mein nahi ${s.length > 1 ? "hain" : "hai"}.`,
       "Yeh abhi cart mein nahi hai.",
     ),
   notUnderstood: "Yeh theek se samajh nahi aaya. Ek baar phir bataiye.",
@@ -95,11 +96,11 @@ const hinglish: Templates = {
   dbFailed:
     "Abhi system mein dikkat aa gayi, aur kuch badla nahi hai. Thodi der mein phir likhiye.",
   stockChanged: (names) =>
-    `Maaf kijiye, ${joinWith(names, "aur")} abhi abhi khatam ho ${names.length > 1 ? "gaye" : "gaya"}, isliye cart se hata diya.`,
+    `Maaf kijiye, ${joinWith(names, "aur")} ka stock abhi abhi khatam ho gaya, isliye ${names.length > 1 ? "inhe" : "ise"} cart se hata diya.`,
   cartTitle: "Cart",
   billTitle: "Parchi",
   placedTitle: "Order lag gaya",
-  total: "Kul",
+  total: "Total",
   getBill: "Bill banao",
   confirm: "Order confirm karo",
   change: "Kuch badalna hai",
@@ -109,7 +110,7 @@ const hinglish: Templates = {
 };
 
 const hindi: Templates = {
-  added: (items) => `हो गया। ${joinWith(items, "और")} कार्ट में डाल दिया।`,
+  added: (items) => `हो गया। कार्ट में डाल दिया: ${joinWith(items, "और")}।`,
   which: (said) => (said ? `${said} में कौन सा चाहिए?` : "कौन सा चाहिए?"),
   outOfStockWithSubs: (name) => `${name} अभी खत्म है। इसकी जगह ये ले सकते हैं:`,
   outOfStock: (name) => `${name} अभी खत्म है। कुछ और चाहिए तो बताइए।`,
@@ -117,19 +118,20 @@ const hindi: Templates = {
     named(
       said,
       (s) =>
-        `${joinWith(quoted(s), "और")} हमारे पास नहीं ${s.length > 1 ? "मिलते" : "मिलता"}।`,
-      "यह हमारे पास नहीं मिलता।",
+        `${joinWith(quoted(s), "और")} हमारे पास नहीं ${s.length > 1 ? "हैं" : "है"}।`,
+      "यह हमारे पास नहीं है।",
     ),
   badQty: (name, unit) =>
     unit === "kg"
-      ? `${name} इतना नहीं मिल सकता। 250 ग्राम से 25 किलो तक, पाव किलो के हिसाब से बताइए।`
-      : `${name} इतना नहीं मिल सकता। 1 से 24 तक पूरी गिनती में बताइए।`,
-  removed: (names) => `${joinWith(names, "और")} कार्ट से हटा दिया।`,
-  updated: (items) => `ठीक है, अब कार्ट में ${joinWith(items, "और")} है।`,
+      ? `${name} की इतनी मात्रा नहीं मिल सकती। 250 ग्राम से 25 किलो तक, पाव किलो के हिसाब से बताइए।`
+      : `${name} की इतनी मात्रा नहीं मिल सकती। 1 से 24 तक की पूरी संख्या बताइए।`,
+  removed: (names) => `कार्ट से हटा दिया: ${joinWith(names, "और")}।`,
+  updated: (items) => `ठीक है, अब कार्ट में: ${joinWith(items, "और")}।`,
   notInCart: (said) =>
     named(
       said,
-      (s) => `${joinWith(quoted(s), "और")} अभी कार्ट में नहीं है।`,
+      (s) =>
+        `${joinWith(quoted(s), "और")} अभी कार्ट में नहीं ${s.length > 1 ? "हैं" : "है"}।`,
       "यह अभी कार्ट में नहीं है।",
     ),
   notUnderstood: "यह ठीक से समझ नहीं आया। एक बार फिर बताइए।",
@@ -145,7 +147,7 @@ const hindi: Templates = {
   tooLong: "संदेश बहुत लंबा है। 500 अक्षर से छोटा लिखिए।",
   dbFailed: "अभी सिस्टम में दिक्कत आ गई, और कुछ बदला नहीं है। थोड़ी देर में फिर लिखिए।",
   stockChanged: (names) =>
-    `माफ़ कीजिए, ${joinWith(names, "और")} अभी-अभी खत्म हो ${names.length > 1 ? "गए" : "गया"}, इसलिए कार्ट से हटा दिया।`,
+    `माफ़ कीजिए, ${joinWith(names, "और")} का स्टॉक अभी-अभी खत्म हो गया, इसलिए ${names.length > 1 ? "इन्हें" : "इसे"} कार्ट से हटा दिया।`,
   cartTitle: "कार्ट",
   billTitle: "पर्ची",
   placedTitle: "ऑर्डर लग गया",

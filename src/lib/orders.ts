@@ -8,20 +8,24 @@ const orderCode = customAlphabet("23456789ABCDEFGHJKLMNPQRSTUVWXYZ", 5);
 export const PHONE_SESSION_PREFIX = "tel-";
 
 export type Order = typeof schema.orders.$inferSelect;
-
-// The unique bill key makes a double confirm of the same bill place one order, not two.
-export async function createOrder(input: {
+export type OrderInput = {
+  id?: string;
   sessionId: string;
   billKey: string;
   lines: OrderLine[];
   total: number;
   lang: string;
   nowMs: number;
-}): Promise<Order> {
+};
+
+// The unique bill key makes a double confirm of the same bill place one order, not two.
+export const newOrderId = () => orderCode();
+
+export async function createOrder(input: OrderInput): Promise<Order> {
   await db
     .insert(schema.orders)
     .values({
-      id: orderCode(),
+      id: input.id ?? orderCode(),
       sessionId: input.sessionId,
       billKey: input.billKey,
       phone: input.sessionId.startsWith(PHONE_SESSION_PREFIX)

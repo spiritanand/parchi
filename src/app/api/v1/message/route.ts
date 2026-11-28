@@ -70,6 +70,24 @@ export async function POST(request: Request) {
   );
   if (result.conflict)
     return Response.json({ error: "busy_retry" }, { status: 409 });
+  if (result.failed === "model")
+    return Response.json(
+      {
+        error: "model_unavailable",
+        detail:
+          "The message could not be read right now and nothing changed. Send the same message again in a few seconds.",
+      },
+      { status: 503 },
+    );
+  if (result.failed === "db")
+    return Response.json(
+      {
+        error: "server_error",
+        detail:
+          "The shop's database could not be reached. Send the same message again in a few seconds.",
+      },
+      { status: 503 },
+    );
 
   const shaped = shape(result.turn.reply);
   return Response.json({

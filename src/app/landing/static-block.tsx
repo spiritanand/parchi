@@ -5,6 +5,12 @@ import type { Block } from "@/lib/agent/types";
 
 const noop = () => {};
 
-export function StaticBlock({ block }: { block: Block }) {
-  return <BlockView block={block} active onTap={noop} />;
+export function StaticBlock({
+  block,
+  active = true,
+}: {
+  block: Block;
+  active?: boolean;
+}) {
+  return <BlockView block={block} active={active} onTap={noop} />;
 }

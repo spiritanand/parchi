@@ -1,7 +1,16 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import {
+  MotionProvider,
+  Press,
+  Reveal,
+  Stagger,
+  StaggerItem,
+} from "@/components/motion";
 import { Header } from "@/components/nav";
 import { ApiPanel } from "./api-panel";
+import { Footer } from "./footer";
 import { Preview } from "./preview";
 
 const bleed = "-mx-(--rail-pad)";
@@ -10,20 +19,20 @@ const band = "section sm:py-24";
 
 const JOBS = [
   {
-    title: "Takes the order as written",
-    body: "“2 kilo aata, ek amul butter, aadha kilo pyaaz” becomes three lines in a cart. Hinglish, Hindi or English.",
+    title: "Your customer writes it their way",
+    body: "They type “2 kilo aata, ek Amul butter, aadha kilo pyaaz”. Parchi puts all three in the order with the right quantity.",
   },
   {
-    title: "Checks stock and offers a substitute",
-    body: "If Maggi is out, the customer sees the noodles you do have, with prices, and picks one.",
+    title: "Offers another item when one is out",
+    body: "Maggi khatam? Your customer sees the other noodles you have, with prices, and picks one.",
   },
   {
-    title: "Asks once instead of guessing",
-    body: "“Doodh” when you stock three milks gets one question with three choices.",
+    title: "Asks when it is not sure",
+    body: "Your customer writes only “doodh” and you keep three kinds of milk. Parchi shows all three and asks which one.",
   },
   {
-    title: "Adds up the bill in code",
-    body: "Every price comes from your catalog and code does the total. Once the customer confirms, the order is on your board.",
+    title: "Makes the bill from your prices",
+    body: "Every price comes from your price list and the total always adds up. When your customer says yes, the order is on your shop board.",
   },
 ];
 
@@ -33,11 +42,11 @@ const MODEL_LINES = [
   { said: "aadha kilo pyaaz", sku: "onion", qty: "0.5" },
 ];
 
-const CODE_STEPS = [
-  "Matches each id against the catalog",
-  "Checks stock and finds substitutes",
-  "Prices every line and adds the total",
-  "Writes the order to the shop board",
+const SHOP_STEPS = [
+  "Finds each item in your price list",
+  "Checks stock and offers another item if one is out",
+  "Puts your price on every line and adds the total",
+  "Sends the order to your shop board",
 ];
 
 const AGENT_STEPS = [
@@ -48,7 +57,7 @@ const AGENT_STEPS = [
 
 const AGENT_LINKS = [
   { href: "/llms.txt", detail: "Instructions an agent can read" },
-  { href: "/api/v1/catalog", detail: "Catalog and stock as JSON" },
+  { href: "/api/v1/catalog", detail: "Items and stock as JSON" },
 ];
 
 const FACTS = [
@@ -59,7 +68,7 @@ const FACTS = [
   {
     term: "Tested",
     detail:
-      "36 real kirana messages, run twice: 72 of 72 read correctly, median 0.8 seconds",
+      "38 kirana messages, each run twice: 74 of 76 read correctly, median 0.8 seconds",
   },
   {
     term: "Backup",
@@ -71,39 +80,44 @@ const FACTS = [
   },
 ];
 
+const enter = (order: number) => ({ "--enter": order }) as CSSProperties;
+
 function TryOrder() {
   return (
-    <Link href="/order" className="group btn h-11 px-5">
-      Try an order
-      <ArrowRight
-        size={16}
-        strokeWidth={1.75}
-        aria-hidden
-        className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-      />
-    </Link>
-  );
-}
-
-function StepLabel({ name, last }: { name: string; last?: boolean }) {
-  return (
-    <div className="flex items-center justify-between text-meta font-medium text-muted">
-      {name}
-      {!last && (
+    <Press>
+      <Link href="/order" className="group btn h-11 px-5">
+        Try an order
         <ArrowRight
           size={16}
           strokeWidth={1.75}
           aria-hidden
-          className="hidden text-line-strong lg:block"
+          className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
         />
-      )}
+      </Link>
+    </Press>
+  );
+}
+
+function StepLabel({ step, name }: { step: number; name: string }) {
+  return (
+    <div className="flex items-center gap-2.5 text-meta font-medium text-muted">
+      <span
+        aria-hidden
+        className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm border border-line-strong font-mono text-[11px] text-ink-2 tabular-nums"
+      >
+        {step}
+      </span>
+      <span>
+        <span className="sr-only">Step {step}: </span>
+        {name}
+      </span>
     </div>
   );
 }
 
 export function Landing() {
   return (
-    <>
+    <MotionProvider>
       <Header />
 
       <main className="rails flex-1">
@@ -111,83 +125,102 @@ export function Landing() {
           <div
             className={`${cell} flex flex-col justify-center py-14 sm:py-20`}
           >
-            <h1 className="max-w-xl text-display text-ink">
+            <h1 className="enter max-w-xl text-display text-ink">
               Your customer sends a parchi.{" "}
               <span className="text-muted">
                 You get the order with the bill done.
               </span>
             </h1>
-            <p className="mt-5 max-w-md text-lg leading-relaxed text-pretty text-ink-2">
-              Customers order on chat the way they would say it at the counter,
-              in Hinglish, Hindi or English. Parchi builds the cart, checks
-              stock and totals the bill while you serve.
+            <p
+              className="enter mt-5 max-w-md text-lg leading-relaxed text-pretty text-ink-2"
+              style={enter(1)}
+            >
+              Your customer types their list the way they say it at your
+              counter, in Hindi, English or Hinglish. Parchi checks your stock,
+              makes the bill and sends you the order. You keep serving.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div
+              className="enter mt-8 flex flex-wrap items-center gap-3"
+              style={enter(2)}
+            >
               <TryOrder />
               <Link href="/shop" className="btn-ghost h-11 px-5">
                 See the shop board
               </Link>
             </div>
-            <p className="mt-8 max-w-sm text-meta text-muted">
-              A parchi is the handwritten list a household sends to the kirana
-              shop.
-            </p>
           </div>
-          <div className="stage flex items-center justify-center px-5 py-10 lg:py-9">
+          <div className="stage flex items-center justify-center px-5 py-10 lg:px-4 lg:py-9">
             <Preview />
           </div>
         </section>
 
         <section className={band}>
-          <h2 className="text-display text-ink">
+          <Reveal as="h2" className="text-display text-ink">
             You serve the counter.{" "}
             <span className="text-muted lg:block">Parchi takes the order.</span>
-          </h2>
+          </Reveal>
           <div className="mt-10 grid gap-8 lg:mt-12 lg:grid-cols-[1fr_1.12fr] lg:gap-0">
-            <p className="max-w-md text-lg leading-relaxed text-ink-2 lg:pr-12">
-              Today the order comes in on a phone call or a WhatsApp message
-              while you are weighing dal, and you retype it into a bill later.
-            </p>
-            <dl className="divide-y divide-line border-y border-line">
+            <Reveal
+              as="p"
+              className="max-w-md text-lg leading-relaxed text-ink-2 lg:pr-12"
+            >
+              Right now the order comes on a phone call or WhatsApp while you
+              are weighing dal. You write it down and make the bill later.
+              Parchi does both for you.
+            </Reveal>
+            <Stagger
+              as="dl"
+              className="divide-y divide-line border-y border-line"
+            >
               {JOBS.map((job) => (
-                <div key={job.title} className="py-5 lg:pl-(--rail-pad)">
+                <StaggerItem
+                  key={job.title}
+                  className="py-5 lg:pl-(--rail-pad)"
+                >
                   <dt className="text-heading text-ink">{job.title}</dt>
                   <dd className="mt-1.5 max-w-prose text-base leading-relaxed text-ink-2">
                     {job.body}
                   </dd>
-                </div>
+                </StaggerItem>
               ))}
-            </dl>
+            </Stagger>
           </div>
         </section>
 
         <section className={band}>
-          <h2 className="text-display text-ink">
-            The model reads the message.{" "}
+          <Reveal as="h2" className="text-display text-ink">
+            The AI only reads the message.{" "}
             <span className="text-muted lg:block">
-              Code decides everything else.
+              Your price list decides every price.
             </span>
-          </h2>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-2">
-            The model never writes a price or a reply, so it cannot invent one.
-            Every step shows in the agent steps panel beside the chat.
-          </p>
+          </Reveal>
+          <Reveal
+            as="p"
+            delay={0.06}
+            className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-2"
+          >
+            The AI never writes a price, so it cannot make one up. It only works
+            out which items your customer wants and how many. You can watch each
+            step next to the order chat.
+          </Reveal>
 
-          <ol
+          <Stagger
+            as="ol"
+            gap={0.09}
             className={`${bleed} mt-12 grid divide-y divide-line border-y border-line lg:grid-cols-3 lg:divide-x lg:divide-y-0`}
           >
-            <li className={`${cell} py-8`}>
-              <StepLabel name="Message" />
+            <StaggerItem as="li" className={`${cell} py-8`}>
+              <StepLabel step={1} name="Customer writes" />
               <p className="mt-4 text-base leading-relaxed text-ink">
                 “bhaiya 2 kilo aata, ek amul butter aur aadha kilo pyaaz bhej
                 do”
               </p>
               <p className="mt-3 text-meta text-muted">
-                What the customer typed.
+                Exactly what your customer typed.
               </p>
-            </li>
-            <li className={`${cell} py-8`}>
-              <StepLabel name="Model" />
+            </StaggerItem>
+            <StaggerItem as="li" className={`${cell} py-8`}>
+              <StepLabel step={2} name="AI reads" />
               <div className="mt-4 overflow-x-auto font-mono text-meta leading-relaxed text-ink">
                 <div>
                   <span className="text-muted">action</span> add_items
@@ -203,34 +236,43 @@ export function Landing() {
                 ))}
               </div>
               <p className="mt-3 text-meta text-muted">
-                One action from a closed list, plus the catalog items it heard.
+                This is all the AI gives back: what the customer wants to do and
+                which of your items. It never gives a price.
               </p>
-            </li>
-            <li className={`${cell} py-8`}>
-              <StepLabel name="Code" last />
+            </StaggerItem>
+            <StaggerItem as="li" className={`${cell} py-8`}>
+              <StepLabel step={3} name="Your price list and stock decide" />
               <ul className="mt-4 space-y-1.5 text-base text-ink">
-                {CODE_STEPS.map((step) => (
+                {SHOP_STEPS.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ul>
               <p className="mt-3 text-meta text-muted">
-                Replies are templates and cards filled by code.
+                The replies your customer sees are written in advance. The AI
+                does not write them.
               </p>
-            </li>
-          </ol>
+            </StaggerItem>
+          </Stagger>
 
           <div className="mt-12 grid gap-10 lg:grid-cols-[1fr_1.12fr] lg:gap-0">
-            <div className="lg:pr-12">
-              <h3 className="text-heading text-ink">Why this model</h3>
+            <Reveal className="lg:pr-12">
+              <p className="label">For the technically minded</p>
+              <h3 className="mt-1.5 text-heading text-ink">Under the hood</h3>
               <p className="mt-2 max-w-md text-base leading-relaxed text-ink-2">
-                It is the open-weight model with published Hindi results and
-                reliable structured output on fast hosts. Parchi runs on the web
-                today, text only, and the same agent can sit behind WhatsApp.
+                We tried three open-weight models on the same order messages.
+                gpt-oss-120b was the fastest, under a second for a typical
+                message, and the mistakes that changed an order were fixed in
+                the prompt. Parchi runs on the web today, text only. WhatsApp
+                comes next.
               </p>
-            </div>
-            <dl className="divide-y divide-line border-y border-line">
+            </Reveal>
+            <Stagger
+              as="dl"
+              gap={0.04}
+              className="divide-y divide-line border-y border-line"
+            >
               {FACTS.map((fact) => (
-                <div
+                <StaggerItem
                   key={fact.term}
                   className="grid gap-1 py-3 sm:grid-cols-[7rem_1fr] sm:gap-4 lg:pl-(--rail-pad)"
                 >
@@ -242,29 +284,39 @@ export function Landing() {
                   >
                     {fact.detail}
                   </dd>
-                </div>
+                </StaggerItem>
               ))}
-            </dl>
+            </Stagger>
           </div>
         </section>
 
-        <section className={band}>
-          <h2 className="text-display text-ink">
-            Their assistant can send the parchi too.{" "}
+        <section id="order-api" className={band}>
+          <Reveal as="h2" className="text-display text-ink">
+            Their AI assistant can send the parchi too.{" "}
             <span className="text-muted lg:block">
-              One open endpoint and a phone number.
+              For you it is one more order on the board.
             </span>
-          </h2>
+          </Reveal>
           <div className="mt-12 grid gap-10 lg:grid-cols-[1fr_1.12fr] lg:gap-0">
             <div className="lg:pr-(--rail-pad)">
-              <p className="max-w-md text-lg leading-relaxed text-ink-2">
-                Some customers will hand the shopping to an AI assistant. It
-                orders through the same desk as a person does, so the stock
-                check, the bill and the board work the same way.
+              <Reveal
+                as="p"
+                className="max-w-md text-lg leading-relaxed text-ink-2"
+              >
+                Some customers will let an AI assistant do their shopping. It
+                orders from your shop the same way a person does, and you get
+                the same bill on the same board.
+              </Reveal>
+              <p className="label mt-8">
+                For developers: one open endpoint and a phone number.
               </p>
-              <ol className="mt-8 divide-y divide-line border-y border-line">
+              <Stagger
+                as="ol"
+                className="mt-3 divide-y divide-line border-y border-line"
+              >
                 {AGENT_STEPS.map((step, index) => (
-                  <li
+                  <StaggerItem
+                    as="li"
                     key={step}
                     className="grid grid-cols-[2rem_1fr] gap-3 py-3"
                   >
@@ -272,9 +324,9 @@ export function Landing() {
                       {index + 1}
                     </span>
                     <span className="text-base text-ink">{step}</span>
-                  </li>
+                  </StaggerItem>
                 ))}
-              </ol>
+              </Stagger>
               <ul className="mt-8 flex flex-col gap-1">
                 {AGENT_LINKS.map((link) => (
                   <li key={link.href}>
@@ -301,32 +353,30 @@ export function Landing() {
                 ))}
               </ul>
               <p className="mt-6 max-w-md text-meta text-muted">
-                The phone number is not verified yet. This is an open demo API.
+                The phone number is not verified yet. Phone verification is next
+                on the roadmap.
               </p>
             </div>
-            <ApiPanel />
+            <Reveal className="min-w-0 self-start">
+              <ApiPanel />
+            </Reveal>
           </div>
         </section>
 
         <section className={`${band} bg-wash`}>
-          <h2 className="text-display text-ink">
-            Send Sharma Kirana Store an order.{" "}
+          <Reveal as="h2" className="text-display text-ink">
+            Try it as your customer would.{" "}
             <span className="text-muted lg:block">
-              Type it the way you would say it.
+              Send Sharma Kirana Store an order, then see it on the shop board.
             </span>
-          </h2>
-          <div className="mt-10">
+          </Reveal>
+          <Reveal delay={0.08} className="mt-10">
             <TryOrder />
-          </div>
+          </Reveal>
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="rails flex flex-col gap-1 py-5 text-meta text-muted sm:flex-row sm:items-center sm:justify-between">
-          <span>Built at Ship with Open-Weight Models</span>
-          <span>Demo shop, fictional data.</span>
-        </div>
-      </footer>
-    </>
+      <Footer />
+    </MotionProvider>
   );
 }

@@ -211,6 +211,55 @@ input[type="radio"] {
   .tok-punc {
     @apply text-slate-500;
   }
+  /* In CSS, not script, so the hero is visible if scripts never run; the curve is spring.soft sampled to linear(). */
+  .enter {
+    animation: enter 900ms
+      linear(
+        0,
+        0.0426,
+        0.1386,
+        0.255,
+        0.3732,
+        0.4831,
+        0.5803,
+        0.6633,
+        0.7326,
+        0.7894,
+        0.8352,
+        0.8718,
+        0.9008,
+        0.9236,
+        0.9413,
+        0.9551,
+        0.9658,
+        0.974,
+        0.9803,
+        0.9851,
+        0.9887,
+        0.9915,
+        0.9936,
+        0.9952,
+        0.9964,
+        0.9973,
+        0.998,
+        0.9985,
+        0.9989,
+        1
+      )
+      calc(var(--enter, 0) * 70ms) backwards;
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
+  }
 }
 
 @layer base {
