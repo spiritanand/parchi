@@ -293,7 +293,7 @@ Each item is an open issue with the reasoning, the files it touches and what "do
 - [#1](https://github.com/spiritanand/parchi/issues/1) Put the shop board behind a login so only the shopkeeper sees orders and changes stock.
 - [#2](https://github.com/spiritanand/parchi/issues/2) Verify the phone number on the agent API with a one-time code, and add rate limits.
 - [#3](https://github.com/spiritanand/parchi/issues/3) Run the model bake-off in CI on 200+ labelled messages so prompt changes cannot quietly break orders.
-- [#4](https://github.com/spiritanand/parchi/issues/4) Take orders on WhatsApp with the same engine, rules and bill confirmation as the web chat.
+- [#4](https://github.com/spiritanand/parchi/issues/4) Integrate Meta's official WhatsApp Business API, so customers order on WhatsApp with the same engine, rules and bill confirmation as the web chat.
 
 **Soon**
 
