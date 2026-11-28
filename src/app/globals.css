@@ -1,22 +1,26 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-plex-sans);
-  --font-mono: var(--font-plex-mono);
+  --font-sans:
+    var(--font-plex-sans), var(--font-deva), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono:
+    var(--font-plex-mono), var(--font-deva), ui-monospace, "SF Mono", monospace;
 }
 
 @theme {
-  --color-paper: #0c0c0a;
-  --color-wash: #131311;
-  --color-raise: #1a1a17;
-  --color-line: #262622;
-  --color-line-strong: #3b3b35;
-  --color-ink: #f4f3ee;
-  --color-ink-2: #cbc9bf;
-  --color-muted: #918f85;
-  --color-brand: #facc15;
-  --color-brand-hover: #fde047;
-  --color-on-brand: #1a1500;
+  --color-paper: #ffffff;
+  --color-wash: #f8fafc;
+  --color-raise: #f1f5f9;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-muted: #64748b;
+  --color-brand: var(--color-cyan-700);
+  --color-brand-hover: var(--color-cyan-800);
+  --color-brand-wash: var(--color-cyan-50);
+  --color-on-brand: #ffffff;
 
   --radius-xs: 4px;
   --radius-sm: 4px;
@@ -33,10 +37,21 @@
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.02em;
   --text-title--font-weight: 500;
+  --text-display: clamp(2.5rem, 1.6rem + 2.4vw, 3.25rem);
+  --text-display--line-height: 1.06;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 400;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --rail-pad: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --rail-pad: 2rem;
+  }
 }
 
 html,
@@ -61,7 +76,7 @@ input[type="radio"] {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-brand) 35%, transparent);
+  background: var(--color-cyan-100);
   color: var(--color-ink);
 }
 
@@ -71,11 +86,27 @@ input[type="radio"] {
 }
 
 @layer components {
+  .rails {
+    @apply mx-auto w-full max-w-[1120px] border-x border-line;
+    padding-inline: var(--rail-pad);
+  }
+  .hairline,
+  .section {
+    @apply border-t border-line;
+    margin-inline: calc(var(--rail-pad) * -1);
+    padding-inline: var(--rail-pad);
+  }
+  .section {
+    @apply py-12 sm:py-16;
+  }
+  .link {
+    @apply text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-brand;
+  }
   .label {
     @apply text-meta font-medium text-muted;
   }
   .card {
-    @apply rounded-lg border border-line bg-wash p-4;
+    @apply rounded-lg border border-line bg-paper p-4;
   }
   .btn,
   .btn-ghost {
@@ -85,7 +116,7 @@ input[type="radio"] {
     @apply bg-brand text-on-brand hover:bg-brand-hover;
   }
   .btn-ghost {
-    @apply border border-line-strong bg-transparent text-ink hover:border-muted hover:bg-raise;
+    @apply border border-line-strong bg-transparent text-ink hover:border-ink/30 hover:bg-wash;
   }
   .btn-sm {
     @apply h-8 gap-1.5 px-3 text-meta;
@@ -101,19 +132,57 @@ input[type="radio"] {
     @apply inline-flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium whitespace-nowrap tabular-nums;
   }
   .chip-ok {
-    @apply bg-emerald-400/10 text-emerald-300;
+    @apply bg-emerald-50 text-emerald-800;
   }
   .chip-warn {
-    @apply bg-brand/10 text-brand;
+    @apply bg-brand-wash text-brand-hover;
   }
   .chip-bad {
-    @apply bg-rose-400/10 text-rose-300;
+    @apply bg-rose-50 text-rose-800;
   }
   .chip-mute {
     @apply bg-line text-ink-2;
   }
   .dot {
     @apply inline-block size-1.5 rounded-full bg-current;
+  }
+  .parchi {
+    --tooth: 7px;
+    @apply relative isolate px-5 pt-5;
+    padding-bottom: calc(1.25rem + var(--tooth));
+  }
+  .parchi::before,
+  .parchi::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border-radius: 4px 4px 0 0;
+    mask:
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+      bottom / calc(var(--tooth) * 2) var(--tooth) round no-repeat;
+  }
+  .parchi::before {
+    inset: 0;
+    background: var(--color-line-strong);
+  }
+  /* Same sawtooth as the border layer, lifted 1.5px so a 1px edge shows along the teeth. */
+  .parchi::after {
+    inset: 0 0 1.5px 0;
+    background: var(--color-paper);
+    clip-path: inset(1px 1px 0 1px round 3px 3px 0 0);
+  }
+  .parchi-rule {
+    @apply border-t border-dashed border-line-strong;
+  }
+  .parchi-line {
+    @apply flex items-baseline gap-2 font-mono text-sm leading-relaxed;
+  }
+  .parchi-leader {
+    @apply min-w-4 flex-1 border-b border-dotted border-line-strong;
+  }
+  .opt {
+    @apply inline-flex min-h-10 items-center rounded-md border border-line-strong px-3.5 py-1.5 text-left text-[15px] leading-snug transition-colors hover:border-brand hover:text-brand-hover active:translate-y-px disabled:pointer-events-none disabled:opacity-40;
   }
 }
 

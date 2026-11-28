@@ -10,11 +10,11 @@ export function ResetButton() {
   return (
     <button
       type="button"
-      className={
+      className={`btn-ghost btn-sm ${
         armed
-          ? "btn btn-sm bg-rose-400 text-paper hover:bg-rose-300"
-          : "btn-ghost btn-sm"
-      }
+          ? "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+          : ""
+      }`}
       disabled={pending}
       onBlur={() => setArmed(false)}
       onClick={() => {
@@ -29,7 +29,7 @@ export function ResetButton() {
       {pending
         ? "Resetting"
         : armed
-          ? "Click again to erase all bookings"
+          ? "Click again to clear orders and restock"
           : "Reset demo data"}
     </button>
   );

@@ -1,11 +1,11 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ed9881f5-cdea-496c-b7cf-eb994200ab5b",
+  "id": "326a8b54-90db-4fd3-a7ec-15ca8d7b1575",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
-    "bookings": {
-      "name": "bookings",
+    "orders": {
+      "name": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -14,37 +14,37 @@
           "notNull": true,
           "autoincrement": false
         },
-        "patient_name": {
-          "name": "patient_name",
+        "session_id": {
+          "name": "session_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "phone": {
-          "name": "phone",
+        "bill_key": {
+          "name": "bill_key",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "reason": {
-          "name": "reason",
+        "lines": {
+          "name": "lines",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "start_at": {
-          "name": "start_at",
+        "total": {
+          "name": "total",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "end_at": {
-          "name": "end_at",
-          "type": "integer",
+        "lang": {
+          "name": "lang",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -56,22 +56,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "created_at": {
           "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -79,90 +65,17 @@
         }
       },
       "indexes": {
-        "bookings_start_idx": {
-          "name": "bookings_start_idx",
-          "columns": ["status", "start_at"],
-          "isUnique": false
+        "orders_bill_key_idx": {
+          "name": "orders_bill_key_idx",
+          "columns": ["bill_key"],
+          "isUnique": true
         },
-        "bookings_phone_idx": {
-          "name": "bookings_phone_idx",
-          "columns": ["phone"],
+        "orders_created_idx": {
+          "name": "orders_created_idx",
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "clinic": {
-      "name": "clinic",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "doctor_name": {
-          "name": "doctor_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fee": {
-          "name": "fee",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "slot_minutes": {
-          "name": "slot_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "buffer_minutes": {
-          "name": "buffer_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "weekly_hours": {
-          "name": "weekly_hours",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -187,6 +100,30 @@
         },
         "updated_at": {
           "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "stock": {
+      "name": "stock",
+      "columns": {
+        "sku_id": {
+          "name": "sku_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "in_stock": {
+          "name": "in_stock",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

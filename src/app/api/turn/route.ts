@@ -9,14 +9,12 @@ const inputSchema = z.union([
     type: z.literal("tap"),
     tap: z.union([
       z.object({
-        kind: z.literal("slot"),
-        startAt: z.number().int().positive(),
+        kind: z.literal("add"),
+        skuId: z.string().min(1).max(40),
+        qty: z.number().positive().max(25),
       }),
-      z.object({
-        kind: z.literal("confirm"),
-        bookingId: z.string().regex(/^[2-9A-HJ-NP-Z]{8}$/),
-        startAt: z.number().int().positive(),
-      }),
+      z.object({ kind: z.literal("checkout") }),
+      z.object({ kind: z.literal("confirm"), token: z.number().int().min(0) }),
       z.object({ kind: z.literal("change") }),
     ]),
   }),

@@ -3,13 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-export function AutoRefresh({ seconds }: { seconds: number }) {
+export function AutoRefresh({ everyMs = 2000 }: { everyMs?: number }) {
   const router = useRouter();
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
-    }, seconds * 1000);
+    }, everyMs);
     return () => clearInterval(timer);
-  }, [router, seconds]);
-  return null;
+  }, [router, everyMs]);
+  return (
+    <span className="chip-ok">
+      <span className="dot animate-pulse" />
+      Live
+    </span>
+  );
 }

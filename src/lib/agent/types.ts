@@ -1,109 +1,85 @@
-export type PartOfDay = "morning" | "afternoon" | "evening";
+export type Lang = "hinglish" | "hindi" | "english";
 
-export type Draft = {
-  date: string | null;
-  minutes: number | null;
-  partOfDay: PartOfDay | null;
-  selectedStart: number | null;
-  patientName: string | null;
-  phone: string | null;
-  reason: string | null;
-  rescheduleOf: string | null;
+export type CartLine = { skuId: string; qty: number };
+
+export type Ask = {
+  kind: "which" | "sub";
+  subject: string;
+  qty: number;
+  options: string[];
 };
 
-export type Pending = {
-  kind: "book" | "cancel" | "reschedule";
-  bookingId: string;
-  startAt: number;
-  endAt: number;
-  previousStartAt: number | null;
-  patientName: string;
-  phone: string;
-  reason: string;
+export type PendingBill = {
   createdTurn: number;
   createdAt: number;
+  total: number;
 };
-
-export type LastAsked =
-  | "none"
-  | "pick_slot"
-  | "name"
-  | "phone"
-  | "reason"
-  | "confirm"
-  | "booking_id";
 
 export type SessionState = {
   turn: number;
-  draft: Draft;
-  offered: number[];
-  pending: Pending | null;
-  lastBookingId: string | null;
-  lastAsked: LastAsked;
-  awaitingIdFor: "cancel" | "reschedule" | null;
-  strikes: number;
-  idMisses: number;
+  lang: Lang;
+  cart: CartLine[];
+  asks: Ask[];
+  pending: PendingBill | null;
+  lastOrderId: string | null;
 };
-
-export const emptyDraft = (): Draft => ({
-  date: null,
-  minutes: null,
-  partOfDay: null,
-  selectedStart: null,
-  patientName: null,
-  phone: null,
-  reason: null,
-  rescheduleOf: null,
-});
 
 export const emptyState = (): SessionState => ({
   turn: 0,
-  draft: emptyDraft(),
-  offered: [],
+  lang: "hinglish",
+  cart: [],
+  asks: [],
   pending: null,
-  lastBookingId: null,
-  lastAsked: "none",
-  awaitingIdFor: null,
-  strikes: 0,
-  idMisses: 0,
+  lastOrderId: null,
 });
 
 export type Tap =
-  | { kind: "slot"; startAt: number }
-  | { kind: "confirm"; bookingId: string; startAt: number }
+  | { kind: "add"; skuId: string; qty: number }
+  | { kind: "checkout" }
+  | { kind: "confirm"; token: number }
   | { kind: "change" };
+
 export type TurnInput =
   | { type: "text"; text: string }
   | { type: "tap"; tap: Tap };
 
-export type SummaryBlock = {
-  type: "summary";
-  kind: Pending["kind"];
-  startAt: number;
-  endAt: number;
-  previousStartAt: number | null;
-  patientName: string;
-  phoneMasked: string;
-  reason: string;
-  bookingId: string | null;
-  confirmToken: { bookingId: string; startAt: number };
-};
+export type LineView = { name: string; qty: string; amount: number };
 
 export type Block =
   | { type: "text"; text: string }
-  | { type: "slots"; slots: number[] }
-  | { type: "picker"; date: string | null }
-  | SummaryBlock
   | {
-      type: "booked";
-      kind: "booked" | "rescheduled";
-      bookingId: string;
-      startAt: number;
-      endAt: number;
-      patientName: string;
+      type: "options";
+      options: Array<{ skuId: string; qty: number; label: string }>;
     }
-  | { type: "cancelled"; bookingId: string; startAt: number }
-  | { type: "contact"; phone: string };
+  | {
+      type: "cart";
+      title: string;
+      lines: LineView[];
+      total: number;
+      totalLabel: string;
+      billLabel: string;
+    }
+  | {
+      type: "bill";
+      title: string;
+      shop: string;
+      lines: LineView[];
+      total: number;
+      totalLabel: string;
+      confirmLabel: string;
+      changeLabel: string;
+      token: number;
+    }
+  | {
+      type: "placed";
+      title: string;
+      shop: string;
+      orderId: string;
+      lines: LineView[];
+      total: number;
+      totalLabel: string;
+      note: string;
+    };
 
 export type StepStatus = "info" | "ok" | "blocked" | "error";
 export type Step = {

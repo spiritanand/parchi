@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import {
+  IBM_Plex_Mono,
+  IBM_Plex_Sans,
+  Noto_Sans_Devanagari,
+} from "next/font/google";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -14,14 +18,20 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
+const devanagari = Noto_Sans_Devanagari({
+  variable: "--font-deva",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600"],
+});
+
 export const metadata: Metadata = {
-  title: "Tring — book your appointment",
+  title: "Parchi — kirana orders on chat",
   description:
-    "Chat with Tring to book, reschedule or cancel a clinic appointment.",
+    "Type your grocery list the way you would say it. Parchi reads it, checks stock and sends the order to the shop.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0c0a",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
 };
@@ -30,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${plexSans.variable} ${plexMono.variable} h-full`}
+      className={`${plexSans.variable} ${plexMono.variable} ${devanagari.variable} h-full`}
     >
       <body className="flex min-h-full flex-col font-sans antialiased">
         {children}

@@ -16,33 +16,33 @@ export function Mark({ px }: { px: number }) {
         height: px,
         display: "flex",
         position: "relative",
-        background: "#0c0c0a",
+        background: "#0e7490",
         borderRadius: 15 * s,
       }}
     >
       <div
         style={{
           position: "absolute",
-          left: 13 * s,
-          top: 0,
+          left: 11 * s,
+          top: -5 * s,
           fontFamily: "Plex",
           fontWeight: 700,
-          fontSize: 56 * s,
+          fontSize: 54 * s,
           lineHeight: 1,
-          color: "#f4f3ee",
+          color: "#ffffff",
         }}
       >
-        t
+        p
       </div>
       <div
         style={{
           position: "absolute",
-          left: 40 * s,
-          top: 42 * s,
-          width: 10 * s,
-          height: 10 * s,
+          left: 45 * s,
+          top: 28 * s,
+          width: 9 * s,
+          height: 9 * s,
           borderRadius: 999,
-          background: "#facc15",
+          background: "#a5f3fc",
         }}
       />
     </div>

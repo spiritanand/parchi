@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import { cookies } from "next/headers";
 
-const NAME = "tring_sid";
+const NAME = "parchi_sid";
 
 export async function readSessionId(): Promise<string | null> {
   const value = (await cookies()).get(NAME)?.value;
