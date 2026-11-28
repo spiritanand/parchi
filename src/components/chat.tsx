@@ -442,9 +442,6 @@ export function Chat() {
                   <SendHorizontal size={18} strokeWidth={1.75} />
                 </button>
               </div>
-              <p className="pt-2 text-meta text-muted">
-                Runs on the web today. WhatsApp comes next.
-              </p>
             </div>
           </form>
         </section>
