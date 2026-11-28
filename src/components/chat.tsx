@@ -52,6 +52,27 @@ function tapLabel(tap: Tap, before: Block[]): string {
   return TAP_LABEL[tap.kind];
 }
 
+const READING = "Reading your parchi";
+const UNREACHABLE =
+  "Couldn't reach the order desk. Nothing was changed. Try again.";
+const CHANGED_ELSEWHERE =
+  "Your order changed in another tab. Check it and send again.";
+const NOT_OPENED =
+  "Could not open the order desk. Check your connection and try again.";
+const CLEAR_HINT = "Press again to clear this order";
+
+function spoken(reply: Block[]): string {
+  return reply
+    .map((block) => {
+      if (block.type === "text") return block.text;
+      if (block.type === "options")
+        return block.options.map((option) => option.label).join(", ");
+      const lines = block.lines.map((line) => `${line.name} ${line.qty}`);
+      return `${block.title}: ${lines.join(", ")}. ${block.totalLabel} ₹${block.total}.`;
+    })
+    .join(" ");
+}
+
 const WIDE = "(min-width: 1024px)";
 
 function watchWide(onChange: () => void) {
@@ -89,6 +110,7 @@ function StepsIcon({ panelClass }: { panelClass: string }) {
 function Bubble({ input, before }: { input: TurnInput; before?: TurnRecord }) {
   return (
     <p className="ml-auto max-w-[85%] rounded-lg border border-line bg-raise px-4 py-2.5 text-base leading-relaxed break-words">
+      <span className="sr-only">You: </span>
       {input.type === "text"
         ? input.text
         : tapLabel(input.tap, before?.reply ?? [])}
@@ -100,7 +122,11 @@ export function Chat() {
   const [data, setData] = useState<SessionData | null>(null);
   const [turns, setTurns] = useState<TurnRecord[]>([]);
   const [sending, setSending] = useState<TurnInput | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [armed, setArmed] = useState(false);
+  // Read out by the live region; the thread itself is not live, so a restored session is not read end to end.
+  const [said, setSaid] = useState("");
   const [draft, setDraft] = useState("");
   // Until hydration the width is unknown, so null leaves open or closed to CSS.
   const wide = useSyncExternalStore<boolean | null>(
@@ -121,9 +147,28 @@ export function Chat() {
     setTurns(session.turns ?? []);
   }, []);
 
+  const loadNotOpened = useCallback(() => {
+    setLoadFailed(true);
+    setSaid(NOT_OPENED);
+  }, []);
+
   useEffect(() => {
-    load().catch(() => setFailed(true));
-  }, [load]);
+    load().catch(loadNotOpened);
+  }, [load, loadNotOpened]);
+
+  const retryLoad = () => {
+    setLoadFailed(false);
+    setSaid("Opening the order desk");
+    load()
+      .then(() => setSaid(""))
+      .catch(loadNotOpened);
+  };
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [armed]);
 
   const threadRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -141,9 +186,11 @@ export function Chat() {
       if (busy.current) return;
       busy.current = true;
       setSending(input);
-      setFailed(false);
-      const fail = () => {
-        setFailed(true);
+      setTrouble(null);
+      setSaid(READING);
+      const fail = (why: string) => {
+        setTrouble(why);
+        setSaid(why);
         if (input.type === "text") setDraft((draft) => draft || input.text);
       };
       try {
@@ -152,14 +199,17 @@ export function Chat() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify(input),
         });
-        if (response.status === 409) await load();
-        else if (!response.ok) fail();
+        if (response.status === 409) {
+          await load();
+          fail(CHANGED_ELSEWHERE);
+        } else if (!response.ok) fail(UNREACHABLE);
         else {
           const result: { turn: TurnRecord } = await response.json();
           setTurns((previous) => [...previous, result.turn]);
+          setSaid(spoken(result.turn.reply));
         }
       } catch {
-        fail();
+        fail(UNREACHABLE);
       } finally {
         busy.current = false;
         setSending(null);
@@ -171,14 +221,16 @@ export function Chat() {
   const newOrder = async () => {
     if (busy.current) return;
     busy.current = true;
-    setFailed(false);
+    setTrouble(null);
     try {
       await fetch("/api/session", { method: "POST" });
       setTurns([]);
       setDraft("");
       await load();
+      setSaid("New order started");
     } catch {
-      setFailed(true);
+      setTrouble(UNREACHABLE);
+      setSaid(UNREACHABLE);
     } finally {
       busy.current = false;
     }
@@ -194,6 +246,19 @@ export function Chat() {
   const toggleSteps = () =>
     setStepsChoice((choice) => !(choice ?? window.matchMedia(WIDE).matches));
   const shop = data?.shop;
+  const latestCart = turns
+    .flatMap((turn) => turn.reply)
+    .findLast((block) => block.type !== "text" && block.type !== "options");
+  const openOrder = Boolean(latestCart && latestCart.type !== "placed");
+  const pressNewOrder = () => {
+    if (openOrder && !armed) {
+      setArmed(true);
+      setSaid(CLEAR_HINT);
+      return;
+    }
+    setArmed(false);
+    newOrder();
+  };
   const whenOpen =
     stepsOpen === null ? "max-lg:hidden" : stepsOpen ? "" : "hidden";
   const whenClosed =
@@ -214,16 +279,30 @@ export function Chat() {
   return (
     <div className="flex h-dvh flex-col">
       <Header wide>
-        <button
-          type="button"
-          className="btn-ghost btn-sm px-2 sm:px-3"
-          aria-label="Start a new order"
-          disabled={Boolean(sending) || turns.length === 0}
-          onClick={newOrder}
-        >
-          <SquarePen size={14} strokeWidth={1.75} />
-          <span className="hidden sm:inline">New order</span>
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            className={`btn-ghost btn-sm px-2 sm:min-w-[7.25rem] sm:px-3 ${
+              armed
+                ? "border-rose-300 bg-rose-50 text-rose-800 hover:border-rose-300 hover:bg-rose-100"
+                : ""
+            }`}
+            aria-label={armed ? CLEAR_HINT : "Start a new order"}
+            disabled={Boolean(sending) || turns.length === 0}
+            onBlur={() => setArmed(false)}
+            onClick={pressNewOrder}
+          >
+            <SquarePen size={14} strokeWidth={1.75} />
+            <span className="hidden sm:inline">
+              {armed ? "Clear order" : "New order"}
+            </span>
+          </button>
+          {armed && (
+            <p className="chip-bad pointer-events-none absolute top-full right-0 z-20 mt-2 border border-rose-200">
+              {CLEAR_HINT}
+            </p>
+          )}
+        </div>
         <button
           type="button"
           className={`btn-ghost btn-sm px-2 sm:min-w-[7.5rem] sm:px-3 ${stepsButtonLook}`}
@@ -245,16 +324,35 @@ export function Chat() {
               ref={threadRef}
               className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-8 sm:px-6"
             >
-              <div className="flex flex-col gap-3">
-                <p className="max-w-[60ch] text-base leading-relaxed">
-                  {shop
-                    ? `Namaste, main Parchi hoon, ${shop.name} ka order desk. Jo chahiye woh likh dijiye, jaise ghar ki parchi.`
-                    : "Namaste, main Parchi hoon. Ek second, dukaan khol raha hoon."}
-                </p>
-                <p className="text-sm leading-relaxed text-muted">
-                  Hinglish, हिंदी or English. Type it the way you would say it.
-                </p>
-                {turns.length === 0 && (
+              <div className="flex flex-col items-start gap-3">
+                {loadFailed && !shop ? (
+                  <>
+                    <p className="chip-bad h-auto w-fit py-1.5 text-sm whitespace-normal">
+                      <span className="dot shrink-0" />
+                      {NOT_OPENED}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={retryLoad}
+                    >
+                      Try again
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="max-w-[60ch] text-base leading-relaxed">
+                      {shop
+                        ? `Namaste, main Parchi hoon, ${shop.name} ka order desk. Jo chahiye woh likh dijiye, jaise ghar ki parchi.`
+                        : "Namaste, main Parchi hoon. Ek second, dukaan khol raha hoon."}
+                    </p>
+                    <p className="text-sm leading-relaxed text-muted">
+                      Hinglish, हिंदी or English. Type it the way you would say
+                      it.
+                    </p>
+                  </>
+                )}
+                {turns.length === 0 && !(loadFailed && !shop) && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {STARTERS.map((starter) => (
                       <button
@@ -279,6 +377,7 @@ export function Chat() {
                     className="flex flex-col gap-3"
                   >
                     <Bubble input={turn.input} before={turns[index - 1]} />
+                    <span className="sr-only">Parchi: </span>
                     {turn.reply.map((block, i) => (
                       <BlockView
                         // biome-ignore lint/suspicious/noArrayIndexKey: reply blocks of a finished turn never reorder
@@ -297,14 +396,18 @@ export function Chat() {
                   <Bubble input={sending} before={turns.at(-1)} />
                   <p className="flex items-center gap-2.5 text-sm text-muted">
                     <span className="size-2 animate-pulse rounded-full bg-brand" />
-                    Reading your parchi
+                    {READING}
                   </p>
                 </div>
               )}
-              {failed && (
-                <p className="chip-bad h-auto w-fit py-1.5 text-sm whitespace-normal">
+              {trouble && (
+                <p
+                  className={`${
+                    trouble === CHANGED_ELSEWHERE ? "chip-warn" : "chip-bad"
+                  } h-auto w-fit py-1.5 text-sm whitespace-normal`}
+                >
                   <span className="dot shrink-0" />
-                  Couldn't reach the order desk. Nothing was changed. Try again.
+                  {trouble}
                 </p>
               )}
               <div ref={endRef} className="h-4" />
@@ -340,11 +443,15 @@ export function Chat() {
                 </button>
               </div>
               <p className="pt-2 text-meta text-muted">
-                Runs on the web today. The same agent plugs into WhatsApp.
+                Runs on the web today. WhatsApp comes next.
               </p>
             </div>
           </form>
         </section>
+
+        <p className="sr-only" aria-live="polite">
+          {said}
+        </p>
 
         <aside
           id="agent-steps"

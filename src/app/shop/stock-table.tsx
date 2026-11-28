@@ -12,7 +12,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from "lucide-react";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import type { Unit } from "@/lib/catalog";
 import { setStock } from "./actions";
 
@@ -27,7 +27,7 @@ export type StockRow = {
   inStock: boolean;
 };
 
-type DisplayRow = StockRow & { pending?: boolean };
+type DisplayRow = StockRow & { pending?: boolean; placedAs?: boolean };
 type StockFilter = "all" | "in" | "out";
 
 const CATEGORY: Record<string, string> = {
@@ -83,7 +83,7 @@ const columns = helper.columns([
     sortFn: sortFn_alphanumeric,
   }),
   helper.accessor("price", { header: "Price", sortFn: sortFn_basic }),
-  helper.accessor((r) => (r.inStock ? 1 : 0), {
+  helper.accessor((r) => ((r.placedAs ?? r.inStock) ? 1 : 0), {
     id: "stock",
     header: "Stock",
     sortFn: sortFn_basic,
@@ -94,10 +94,11 @@ const columns = helper.columns([
 const ALIGN: Record<string, string> = { price: "text-right" };
 // Fixed widths keep the columns still while search and filters change the rows.
 const WIDTH: Record<string, string> = {
-  category: "w-44",
-  unit: "w-28",
-  price: "w-24",
-  stock: "w-34",
+  name: "bg-wash sm:sticky sm:left-0 sm:max-lg:shadow-[inset_-1px_0_0_var(--color-line)]",
+  category: "w-44 max-sm:hidden",
+  unit: "w-28 max-sm:hidden",
+  price: "w-24 max-sm:hidden",
+  stock: "w-34 max-sm:hidden",
   action: "w-46",
 };
 
@@ -108,6 +109,9 @@ const FILTERS: { id: StockFilter; label: string }[] = [
 ];
 
 const fold = (s: string) => s.normalize("NFC").toLowerCase();
+
+const stockById = (rows: StockRow[]) =>
+  new Map(rows.map((r) => [r.id, r.inStock]));
 
 function matches(row: StockRow, tokens: string[]) {
   if (tokens.length === 0) return true;
@@ -132,6 +136,10 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
   const [filter, setFilter] = useState<StockFilter>("all");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [error, setError] = useState(false);
+  // Rows are placed by the stock they had at the last search, filter or sort, so a toggle never moves a row under the pointer.
+  const [placed, setPlaced] = useState(() => stockById(rows));
+  const saving = useRef(new Set<string>());
+  const settleRows = () => setPlaced(stockById(optimisticRows));
 
   const counts = useMemo(() => {
     const inStock = optimisticRows.filter((r) => r.inStock).length;
@@ -145,28 +153,36 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
   const visible = useMemo(() => {
     const tokens = fold(query).split(/\s+/).filter(Boolean);
     return optimisticRows
+      .map((r) => ({ ...r, placedAs: placed.get(r.id) ?? r.inStock }))
       .filter(
         (r) =>
-          (filter === "all" || r.inStock === (filter === "in")) &&
+          (filter === "all" || r.placedAs === (filter === "in")) &&
           matches(r, tokens),
       )
       .sort(
         (a, b) =>
-          Number(a.inStock) - Number(b.inStock) || a.name.localeCompare(b.name),
+          Number(a.placedAs) - Number(b.placedAs) ||
+          a.name.localeCompare(b.name),
       );
-  }, [optimisticRows, query, filter]);
+  }, [optimisticRows, query, filter, placed]);
 
   const table = useTable({
     features,
     columns,
     data: visible,
+    getRowId: (r) => r.id,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: (next) => {
+      settleRows();
+      setSorting(next);
+    },
     enableMultiSort: false,
     sortDescFirst: false,
   });
 
   function toggle(row: DisplayRow) {
+    if (row.pending || saving.current.has(row.id)) return;
+    saving.current.add(row.id);
     const next = !row.inStock;
     setError(false);
     startTransition(async () => {
@@ -175,12 +191,24 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
         await setStock(row.id, next);
       } catch {
         setError(true);
+      } finally {
+        saving.current.delete(row.id);
       }
     });
   }
 
+  function search(text: string) {
+    settleRows();
+    setQuery(text);
+  }
+
+  function show(next: StockFilter) {
+    settleRows();
+    setFilter(next);
+  }
+
   function clearAll() {
-    setQuery("");
+    search("");
     setFilter("all");
   }
 
@@ -197,9 +225,9 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => search(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") setQuery("");
+              if (e.key === "Escape") search("");
             }}
             placeholder="Search items, English or हिंदी"
             aria-label="Search items"
@@ -210,7 +238,7 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => search("")}
               aria-label="Clear search"
               className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-muted transition-colors hover:bg-raise hover:text-ink"
             >
@@ -230,7 +258,7 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
                 key={f.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFilter(f.id)}
+                onClick={() => show(f.id)}
                 className={`inline-flex h-8.5 items-center gap-1.5 rounded-[4px] px-3 text-meta font-medium whitespace-nowrap transition-colors ${
                   active
                     ? "bg-ink text-paper"
@@ -267,7 +295,7 @@ export function StockTable({ rows }: { rows: StockRow[] }) {
       )}
 
       <div className="relative overflow-x-auto rounded-md border border-line">
-        <table className="w-full min-w-[59rem] table-fixed border-collapse text-left">
+        <table className="w-full table-fixed border-collapse text-left sm:min-w-[59rem]">
           <caption className="sr-only">
             Catalog stock. Press a column heading to sort.
           </caption>
@@ -373,48 +401,57 @@ function StockLine({
   onToggle: (row: DisplayRow) => void;
 }) {
   const r = row.original;
+  const price = `₹${r.price.toLocaleString("en-IN")}`;
+  const chip = r.inStock ? (
+    <span className="chip-ok">
+      <span className="dot" />
+      In stock
+    </span>
+  ) : (
+    <span className="chip-bad">
+      <span className="dot" />
+      Out of stock
+    </span>
+  );
   return (
     <tr
       aria-busy={r.pending || undefined}
-      className="border-b border-line last:border-b-0"
+      className={`border-b border-line transition-colors last:border-b-0 motion-reduce:transition-none ${
+        r.pending ? "bg-brand-wash duration-0" : "bg-paper duration-700"
+      }`}
     >
-      <th scope="row" className="px-4 py-1.5 font-normal">
+      <th
+        scope="row"
+        className="bg-inherit py-1.5 pr-2 pl-4 font-normal sm:sticky sm:left-0 sm:px-4 sm:max-lg:shadow-[inset_-1px_0_0_var(--color-line)]"
+      >
         <span className="block text-[15px] leading-snug text-ink">
           {r.name}
         </span>
         <span lang="hi" className="block text-meta text-muted">
           {r.hi}
         </span>
+        <span className="mt-1 flex flex-wrap items-center gap-2 pb-0.5 sm:hidden">
+          <span className="text-meta text-ink-2 tabular-nums">{price}</span>
+          {chip}
+        </span>
       </th>
-      <td className="px-4 py-1.5 text-sm text-ink-2">
+      <td className="px-4 py-1.5 text-sm text-ink-2 max-sm:hidden">
         {categoryLabel(r.group)}
       </td>
-      <td className="px-4 py-1.5 text-sm text-muted">
+      <td className="px-4 py-1.5 text-sm text-muted max-sm:hidden">
         {r.unit === "kg" ? "per kg" : "per piece"}
       </td>
-      <td className="px-4 py-1.5 text-right text-sm whitespace-nowrap tabular-nums">
-        ₹{r.price.toLocaleString("en-IN")}
+      <td className="px-4 py-1.5 text-right text-sm whitespace-nowrap tabular-nums max-sm:hidden">
+        {price}
       </td>
-      <td className="px-4 py-1.5">
-        {r.inStock ? (
-          <span className="chip-ok">
-            <span className="dot" />
-            In stock
-          </span>
-        ) : (
-          <span className="chip-bad">
-            <span className="dot" />
-            Out of stock
-          </span>
-        )}
-      </td>
-      <td className="px-4 py-1.5 text-right">
+      <td className="px-4 py-1.5 max-sm:hidden">{chip}</td>
+      <td className="py-1.5 pr-4 pl-2 text-right sm:px-4">
         <button
           type="button"
           onClick={() => onToggle(r)}
-          disabled={r.pending}
+          aria-disabled={r.pending || undefined}
           aria-label={`Mark ${r.name} ${r.inStock ? "out of stock" : "in stock"}`}
-          className="btn-ghost btn-sm min-w-[9.5rem]"
+          className="btn-ghost btn-sm min-w-[9.5rem] aria-disabled:opacity-40"
         >
           {r.pending
             ? "Saving"

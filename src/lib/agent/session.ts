@@ -1,5 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import {
+  createOrder,
+  newOrderId,
+  type Order,
+  type OrderInput,
+} from "@/lib/orders";
 import { emptyState, type SessionState, type TurnRecord } from "./types";
 
 export type LoadedSession = { state: SessionState; version: number | null };
@@ -38,6 +44,32 @@ export async function saveSession(
       and(eq(schema.sessions.id, id), eq(schema.sessions.updatedAt, version)),
     );
   return result.rowsAffected > 0;
+}
+
+// The emptied cart is saved first, so a confirm that loses the version race writes no order.
+export async function saveSessionWithOrder(
+  id: string,
+  before: SessionState,
+  state: SessionState,
+  version: number | null,
+  nowMs: number,
+  order: OrderInput,
+): Promise<Order | null> {
+  const orderId = newOrderId();
+  const claimed = await saveSession(
+    id,
+    { ...state, lastOrderId: orderId },
+    version,
+    nowMs,
+  );
+  if (!claimed) return null;
+  try {
+    return await createOrder({ ...order, id: orderId });
+  } catch (error) {
+    const next = version === null ? nowMs : Math.max(nowMs, version + 1);
+    await saveSession(id, before, next, nowMs).catch(() => false);
+    throw error;
+  }
 }
 
 export async function recordTurn(

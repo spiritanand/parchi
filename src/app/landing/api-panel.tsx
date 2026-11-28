@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import { motion, type Variants } from "motion/react";
 import {
   Fragment,
   type KeyboardEvent,
@@ -11,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { spring } from "@/components/motion";
 
 type Json = string | number | null | Json[] | { [key: string]: Json };
 
@@ -186,6 +188,19 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+const pane: Variants = {
+  shown: {
+    opacity: 1,
+    visibility: "visible",
+    transition: { ...spring.snappy, delay: 0.08 },
+  },
+  hidden: {
+    opacity: 0,
+    transition: { duration: 0.1 },
+    transitionEnd: { visibility: "hidden" },
+  },
+};
+
 function PaneLabel({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-11 items-center justify-between gap-3 px-4">
@@ -282,13 +297,16 @@ export function ApiPanel() {
         {STEPS.map((step, index) => {
           const selected = index === active;
           return (
-            <div
+            <motion.div
               key={step.long}
               role="tabpanel"
               id={`${id}-panel-${index}`}
               aria-labelledby={`${id}-tab-${index}`}
               inert={!selected}
-              className={`col-start-1 row-start-1 min-w-0 ${selected ? "" : "invisible"}`}
+              initial={false}
+              animate={selected ? "shown" : "hidden"}
+              variants={pane}
+              className="col-start-1 row-start-1 min-w-0"
             >
               <PaneLabel>
                 <span className="stage-label">Request</span>
@@ -339,7 +357,7 @@ export function ApiPanel() {
                   </code>
                 </pre>
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>

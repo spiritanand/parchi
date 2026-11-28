@@ -1,10 +1,22 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Block, TurnInput } from "./types";
 
 process.env.TURSO_DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "parchi-engine-")), "test.db")}`;
+
+const failSave = vi.hoisted(() => ({ on: false }));
+vi.mock("./session", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./session")>();
+  return {
+    ...real,
+    saveSession: (...args: Parameters<typeof real.saveSession>) => {
+      if (failSave.on) throw new Error("database down");
+      return real.saveSession(...args);
+    },
+  };
+});
 
 type Engine = typeof import("./engine");
 type ParsedTurn = import("./schema").ParsedTurn;
@@ -489,6 +501,215 @@ describe("runTurn", () => {
     );
     expect(asked).toContain("curd-amul");
     expect(asked).toContain("yippee");
+  });
+
+  it("a substitute sold in a different unit is offered at qty 1, not the asked number", async () => {
+    const sid = newSid();
+    await stock.setInStock("atta-loose", false);
+    const turn = await say(
+      sid,
+      { action: "add_items", lines: lines(["aata", ["atta-loose"], 2]) },
+      "2 kilo aata bhejo",
+    );
+    const [opts] = of(turn.reply, "options");
+    expect(opts.options).toEqual([
+      expect.objectContaining({ skuId: "atta-aashirvaad-5", qty: 1 }),
+    ]);
+    await stock.setInStock("atta-loose", true);
+    await stock.setInStock("atta-aashirvaad-5", false);
+    const back = await say(
+      sid,
+      {
+        action: "add_items",
+        lines: lines(["aashirvaad", ["atta-aashirvaad-5"], 2]),
+      },
+      "do aashirvaad",
+    );
+    expect(of(back.reply, "options").at(-1)?.options).toEqual([
+      expect.objectContaining({ skuId: "atta-loose", qty: 1 }),
+    ]);
+  });
+
+  it("a which question mixing kg and piece items does not apply a kg number as a pack count", async () => {
+    const sid = newSid();
+    const turn = await say(
+      sid,
+      {
+        action: "add_items",
+        lines: lines(["aata", ["atta-loose", "atta-aashirvaad-5"], 2]),
+      },
+      "2 kilo aata",
+    );
+    const qtys = Object.fromEntries(
+      of(turn.reply, "options")[0].options.map((o) => [o.skuId, o.qty]),
+    );
+    expect(qtys).toEqual({ "atta-loose": 2, "atta-aashirvaad-5": 1 });
+  });
+
+  it("names an unstocked item back when the message also has stocked items", async () => {
+    const sid = newSid();
+    const turn = await say(
+      sid,
+      {
+        action: "add_items",
+        lines: lines(["aata", ["atta-loose"], 2], ["PS5", [], 1]),
+      },
+      "2 kilo aata aur ek PS5 bhej do",
+    );
+    expect(texts(turn.reply)).toContain(
+      tpl.templates("hinglish").notFound(["PS5"]),
+    );
+    expect((await cartOf(sid)).cart).toEqual([{ skuId: "atta-loose", qty: 2 }]);
+  });
+
+  it("a confirm that loses the session race writes no order and the next bill places one", async () => {
+    const sid = newSid();
+    await fillCart(sid);
+    await engine.runTurn(sid, tap({ kind: "checkout" }), noParse);
+    let started!: () => void;
+    let release!: () => void;
+    const inParse = new Promise<void>((r) => {
+      started = r;
+    });
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const confirming = engine.runTurn(sid, text("haan"), async () => {
+      started();
+      await gate;
+      return {
+        parsed: { action: "confirm", lang: "hinglish", lines: [] },
+        ms: 5,
+        model: "stub",
+        provider: null,
+      };
+    });
+    await inParse;
+    const added = await engine.runTurn(
+      sid,
+      tap({ kind: "add", skuId: "sugar", qty: 1 }),
+      noParse,
+    );
+    expect(added.conflict).toBe(false);
+    release();
+    const lost = await confirming;
+    expect(lost.conflict).toBe(true);
+    expect(await ordersFor(sid)).toHaveLength(0);
+    const state = await cartOf(sid);
+    expect(state.cart.map((l) => l.skuId)).toContain("sugar");
+    expect(state.lastOrderId).toBeNull();
+
+    const bill = await engine.runTurn(sid, tap({ kind: "checkout" }), noParse);
+    const [billBlock] = of(bill.turn.reply, "bill");
+    const done = await engine.runTurn(
+      sid,
+      tap({ kind: "confirm", token: billBlock.token }),
+      noParse,
+    );
+    const [placed] = of(done.turn.reply, "placed");
+    const orders = await ordersFor(sid);
+    expect(orders).toHaveLength(1);
+    expect(orders[0].id).toBe(placed.orderId);
+    expect((await cartOf(sid)).lastOrderId).toBe(placed.orderId);
+  });
+
+  it("typing an answer to one of two open questions keeps the other one", async () => {
+    const sid = newSid();
+    await say(sid, {
+      action: "add_items",
+      lines: lines(
+        ["doodh", ["milk-amul-taaza", "milk-amul-gold", "milk-md-1l"], 1],
+        ["dahi", ["curd-amul", "curd-md"], 1],
+      ),
+    });
+    const turn = await say(
+      sid,
+      {
+        action: "add_items",
+        lines: lines(["amul gold", ["milk-amul-gold"], 1]),
+      },
+      "amul gold",
+    );
+    const asked = of(turn.reply, "options").map((o) =>
+      o.options.map((x) => x.skuId),
+    );
+    expect(asked).toEqual([["curd-amul", "curd-md"]]);
+    const state = await cartOf(sid);
+    expect(state.cart).toEqual([{ skuId: "milk-amul-gold", qty: 1 }]);
+    expect(state.asks.map((a) => a.options)).toEqual([
+      ["curd-amul", "curd-md"],
+    ]);
+  });
+
+  it("flags a model failure and a database failure so the API can return an error", async () => {
+    const sid = newSid();
+    const r = await engine.runTurn(sid, text("kuch bhi"), async () => {
+      throw new TypeError("network down");
+    });
+    expect(r.failed).toBe("model");
+    const ok = await engine.runTurn(sid, text("hello"), noParse);
+    expect(ok.failed).toBeUndefined();
+    failSave.on = true;
+    try {
+      const db = await engine.runTurn(sid, text("hello"), noParse);
+      expect(db.failed).toBe("db");
+      expect(texts(db.turn.reply)).toEqual([
+        tpl.templates("hinglish").dbFailed,
+      ]);
+    } finally {
+      failSave.on = false;
+    }
+  });
+
+  it("answers a plain English message in English even when the model labels it Hinglish", async () => {
+    const sid = newSid();
+    const turn = await say(
+      sid,
+      { action: "add_items", lines: lines(["salt", ["salt-tata"], 2]) },
+      "Please add one Britannia bread and two packets of salt",
+    );
+    const en = tpl.templates("english");
+    expect(texts(turn.reply)[0]).toMatch(/^Done\. Added/);
+    expect(of(turn.reply, "cart")[0].totalLabel).toBe(en.total);
+    expect((await cartOf(sid)).lang).toBe("english");
+  });
+
+  it("a message with no language signal keeps the session language", async () => {
+    const sid = newSid();
+    await fillCart(sid);
+    const turn = await engine.runTurn(
+      sid,
+      text("asdf qwer zxcv lol"),
+      parser({ action: "none", lang: "english", lines: [] }),
+    );
+    expect(texts(turn.turn.reply)[0]).toBe(tpl.templates("hinglish").canDo);
+    expect((await cartOf(sid)).lang).toBe("hinglish");
+    const hinglish = await say(
+      sid,
+      { action: "add_items", lines: lines(["namak", ["salt-tata"], 1]) },
+      "ek namak bhi bhej do",
+    );
+    expect(texts(hinglish.reply)[0]).toMatch(/^Ho gaya/);
+  });
+
+  it("a Hindi reply does not embed the customer's Roman words in a question", async () => {
+    const sid = newSid();
+    const milks = ["milk-amul-taaza", "milk-amul-gold", "milk-md-1l"];
+    const mixed = await say(
+      sid,
+      { action: "add_items", lines: lines(["doodh", milks, 1]) },
+      "ek doodh भेज दो",
+    );
+    expect(texts(mixed.reply)).toEqual([tpl.templates("hindi").which("")]);
+    const sid2 = newSid();
+    await say(
+      sid2,
+      { action: "add_items", lines: lines(["doodh", milks, 1]) },
+      "ek doodh bhej do",
+    );
+    const hello = await say(sid2, { action: "none" }, "नमस्ते");
+    for (const t of texts(hello.reply)) expect(t).not.toMatch(/doodh/);
+    expect(texts(hello.reply)).toContain(tpl.templates("hindi").which(""));
   });
 
   it("does not call the model for an overlong message", async () => {

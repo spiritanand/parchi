@@ -8,12 +8,18 @@ import {
   SHOP,
   SKU_BY_ID,
   type Sku,
+  type Unit,
 } from "@/lib/catalog";
-import { createOrder } from "@/lib/orders";
+import type { OrderInput } from "@/lib/orders";
 import { getOutOfStock } from "@/lib/stock";
 import type { ModelContext, ParseResult } from "./model";
 import type { Action, ParsedTurn } from "./schema";
-import { loadSession, recordTurn, saveSession } from "./session";
+import {
+  loadSession,
+  recordTurn,
+  saveSession,
+  saveSessionWithOrder,
+} from "./session";
 import { type Templates, templates } from "./templates";
 import type {
   Ask,
@@ -28,12 +34,37 @@ import type {
 } from "./types";
 
 export type Parser = (ctx: ModelContext) => Promise<ParseResult>;
-export type TurnResult = { turn: TurnRecord; conflict: boolean };
+export type TurnResult = {
+  turn: TurnRecord;
+  conflict: boolean;
+  failed?: "model" | "db";
+};
+type PlacedBlock = Extract<Block, { type: "placed" }>;
 
 const MAX_CHARS = 500;
 const MAX_LINES = 30;
 const BILL_TTL_MS = 10 * 60 * 1000;
 const DEVANAGARI = /[ऀ-ॿ]/;
+// Item names (aata, doodh, sugar) are in neither list, so a bare list of items keeps the session language.
+const HINDI_WORDS = new Set(
+  "ek teen char chaar paanch panch chhe chheh saat aath nau das aadha adha paav pav sawa dedh dhai paune aur bhi hai hain kya chahiye chaiye bhej bhejo bhejna bhejiye bhejdo de dedo dena dijiye kar karo kardo kijiye hata hatao hatado nikalo rehne mat nahi nahin bas itna itne kitna kitne kitni bana banao banado laga lagao lagado wala wale wali waala ka ki ke ko mein mai se haan han ji theek thik accha acha bhaiya bhai aap mujhe mera meri sab abhi aaj jaldi namaste dhanyavaad shukriya".split(
+    " ",
+  ),
+);
+const ENGLISH_WORDS = new Set(
+  "please pls add send want need get give the and of an some also remove can could would i i'm me my is are have has with that's thats all thanks thank you how much what yes for to from more one two three four five six seven eight nine ten dozen half instead".split(
+    " ",
+  ),
+);
+
+// A message with no language signal ("amul gold", "asdf") keeps the session language instead of following the model's label.
+function detectLang(message: string, current: Lang): Lang {
+  if (DEVANAGARI.test(message)) return "hindi";
+  const words = message.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (words.some((w) => HINDI_WORDS.has(w))) return "hinglish";
+  if (words.some((w) => ENGLISH_WORDS.has(w))) return "english";
+  return current;
+}
 
 type Line = ParsedTurn["lines"][number];
 
@@ -47,6 +78,8 @@ type Ctx = {
   nowMs: number;
   save: boolean;
   cartTouched: boolean;
+  failed?: "model";
+  order?: { input: OrderInput; block: PlacedBlock; step: Step };
 };
 
 type Acc = {
@@ -138,15 +171,26 @@ function pushCart(ctx: Ctx) {
   });
 }
 
+// The unit ask.qty is counted in. A mixed which-question reads it as kg, so a weight never becomes a count of packs.
+function askUnit(ask: Ask): Unit | null {
+  if (ask.kind === "sub") return SKU_BY_ID.get(ask.subject)?.unit ?? null;
+  const units = new Set(ask.options.map((id) => SKU_BY_ID.get(id)?.unit));
+  return units.size === 1 ? ([...units][0] ?? null) : "kg";
+}
+
+const sameScript = (lang: Lang, s: string) =>
+  (lang === "hindi") === DEVANAGARI.test(s);
+
 function pushAsk(ctx: Ctx, ask: Ask) {
   const t = T(ctx);
+  const unit = askUnit(ask);
   const subject =
     ask.kind === "sub"
       ? (() => {
           const sku = SKU_BY_ID.get(ask.subject);
           return t.outOfStockWithSubs(sku ? nameOf(ctx, sku) : ask.subject);
         })()
-      : t.which(ask.subject);
+      : t.which(sameScript(ctx.state.lang, ask.subject) ? ask.subject : "");
   say(ctx, subject);
   ctx.reply.push({
     type: "options",
@@ -156,7 +200,7 @@ function pushAsk(ctx: Ctx, ask: Ask) {
       return [
         {
           skuId: id,
-          qty: qtyAllowed(sku.unit, ask.qty) ? ask.qty : 1,
+          qty: sku.unit === unit && qtyAllowed(sku.unit, ask.qty) ? ask.qty : 1,
           label: optionLabel(ctx, sku),
         },
       ];
@@ -324,12 +368,24 @@ function render(ctx: Ctx, acc: Acc, opts: { emptyText?: boolean } = {}) {
   for (const ask of acc.asks) pushAsk(ctx, ask);
 }
 
+// A typed answer settles only the questions about the items it names; the other open questions stay.
+function updateAsks(ctx: Ctx, lines: Line[], acc: Acc) {
+  const named = new Set(lines.flatMap((l) => l.skuIds));
+  const open = ctx.state.asks.filter(
+    (a) =>
+      !a.options.some((id) => named.has(id)) &&
+      !(a.kind === "sub" && named.has(a.subject)),
+  );
+  acc.asks = [...open, ...acc.asks];
+  ctx.state.asks = acc.asks;
+}
+
 function doAddItems(ctx: Ctx, lines: Line[]) {
   const acc = newAcc();
   for (const line of lines.slice(0, MAX_LINES)) {
     addLine(ctx, line.said, validIds(ctx, line), line.qty ?? 1, acc);
   }
-  ctx.state.asks = acc.asks;
+  updateAsks(ctx, lines, acc);
   render(ctx, acc);
 }
 
@@ -395,7 +451,7 @@ function doSetQty(ctx: Ctx, lines: Line[]) {
     acc.updated.push(itemLabel(ctx, sku, qty));
     touchCart(ctx);
   }
-  ctx.state.asks = acc.asks;
+  updateAsks(ctx, lines, acc);
   render(ctx, acc, { emptyText: true });
 }
 
@@ -523,7 +579,7 @@ function doCheckout(ctx: Ctx) {
   pushBill(ctx, ctx.state.turn);
 }
 
-async function doConfirm(ctx: Ctx, token: number | null) {
+function doConfirm(ctx: Ctx, token: number | null) {
   const t = T(ctx);
   const pending = ctx.state.pending;
   if (!pending) {
@@ -620,38 +676,35 @@ async function doConfirm(ctx: Ctx, token: number | null) {
     doCheckout(ctx);
     return;
   }
-  const order = await createOrder({
-    sessionId: ctx.sessionId,
-    billKey: `${ctx.sessionId}:${pending.createdTurn}`,
-    lines,
-    total,
-    lang: ctx.state.lang,
-    nowMs: ctx.nowMs,
-  });
-  step(
-    ctx,
-    "tool",
-    "place_order",
-    `order ${order.id} · ₹${order.total} · written to the shop board`,
-    "ok",
-  );
-  const views = lineViews(ctx, ctx.state.cart);
-  ctx.state.cart = [];
-  ctx.state.asks = [];
-  ctx.state.pending = null;
-  ctx.state.lastOrderId = order.id;
-  ctx.cartTouched = true;
-  say(ctx, t.placed);
-  ctx.reply.push({
+  step(ctx, "tool", "place_order", "", "ok");
+  const block: PlacedBlock = {
     type: "placed",
     title: t.placedTitle,
     shop: SHOP.name,
-    orderId: order.id,
-    lines: views,
+    orderId: "",
+    lines: lineViews(ctx, ctx.state.cart),
     total,
     totalLabel: t.total,
     note: t.placedNote,
-  });
+  };
+  ctx.order = {
+    input: {
+      sessionId: ctx.sessionId,
+      billKey: `${ctx.sessionId}:${pending.createdTurn}`,
+      lines,
+      total,
+      lang: ctx.state.lang,
+      nowMs: ctx.nowMs,
+    },
+    block,
+    step: ctx.steps[ctx.steps.length - 1],
+  };
+  ctx.state.cart = [];
+  ctx.state.asks = [];
+  ctx.state.pending = null;
+  ctx.cartTouched = true;
+  say(ctx, t.placed);
+  ctx.reply.push(block);
 }
 
 function doCancel(ctx: Ctx) {
@@ -729,7 +782,7 @@ async function handleTap(ctx: Ctx, tap: Tap) {
       doCheckout(ctx);
       return;
     case "confirm":
-      await doConfirm(ctx, tap.token);
+      doConfirm(ctx, tap.token);
       return;
     case "change": {
       if (ctx.state.pending)
@@ -751,7 +804,7 @@ async function handleText(ctx: Ctx, raw: string, parse: Parser) {
     "typed message",
     `${message.length} characters · sent to the model as untrusted data`,
   );
-  const hasDevanagari = DEVANAGARI.test(message);
+  const lang = detectLang(message, ctx.state.lang);
   if (message.length > MAX_CHARS) {
     ctx.steps[ctx.steps.length - 1].detail = `${message.length} characters`;
     step(
@@ -761,7 +814,7 @@ async function handleText(ctx: Ctx, raw: string, parse: Parser) {
       `over ${MAX_CHARS} characters · not sent to the model`,
       "blocked",
     );
-    if (hasDevanagari) ctx.state.lang = "hindi";
+    ctx.state.lang = lang;
     say(ctx, T(ctx).tooLong);
     showCurrent(ctx);
     ctx.save = false;
@@ -795,10 +848,11 @@ async function handleText(ctx: Ctx, raw: string, parse: Parser) {
       error instanceof Error ? error.name : "unknown error",
       "error",
     );
-    if (hasDevanagari) ctx.state.lang = "hindi";
+    ctx.state.lang = lang;
     say(ctx, T(ctx).modelFailed);
     showCurrent(ctx);
     ctx.save = false;
+    ctx.failed = "model";
     return;
   }
   const parsed = result.parsed;
@@ -811,19 +865,14 @@ async function handleText(ctx: Ctx, raw: string, parse: Parser) {
     "ok",
   );
 
-  const lang: Lang = hasDevanagari
-    ? "hindi"
-    : parsed.lang === "hindi"
-      ? "hinglish"
-      : parsed.lang;
   ctx.state.lang = lang;
   step(
     ctx,
     "guard",
     "language",
     lang === parsed.lang
-      ? `${lang} · script checked in code`
-      : `model said ${parsed.lang} → ${lang} · script checked in code`,
+      ? `${lang} · checked in code`
+      : `model said ${parsed.lang} → ${lang} · checked in code`,
     lang === parsed.lang ? "ok" : "blocked",
   );
 
@@ -884,7 +933,7 @@ async function handleText(ctx: Ctx, raw: string, parse: Parser) {
       doCheckout(ctx);
       return;
     case "confirm":
-      await doConfirm(ctx, null);
+      doConfirm(ctx, null);
       return;
     case "cancel":
       doCancel(ctx);
@@ -904,6 +953,7 @@ export async function runTurn(
   const steps: Step[] = [];
   let reply: Block[] = [];
   let lang: Lang = "hinglish";
+  let failed: TurnResult["failed"];
   try {
     const [loaded, oos] = await Promise.all([
       loadSession(sessionId),
@@ -936,13 +986,28 @@ export async function runTurn(
         "ok",
       );
     }
+    failed = ctx.failed;
     if (ctx.save) {
-      const saved = await saveSession(
-        sessionId,
-        ctx.state,
-        loaded.version,
-        nowMs,
-      );
+      let saved: boolean;
+      if (ctx.order) {
+        const { input: orderInput, block, step: placeStep } = ctx.order;
+        const order = await saveSessionWithOrder(
+          sessionId,
+          loaded.state,
+          ctx.state,
+          loaded.version,
+          nowMs,
+          orderInput,
+        );
+        saved = order !== null;
+        if (order) {
+          ctx.state.lastOrderId = order.id;
+          block.orderId = order.id;
+          placeStep.detail = `order ${order.id} · ₹${order.total} · written to the shop board`;
+        }
+      } else {
+        saved = await saveSession(sessionId, ctx.state, loaded.version, nowMs);
+      }
       if (!saved)
         return {
           turn: { id: 0, input, reply: [], steps, createdAt: nowMs },
@@ -957,11 +1022,12 @@ export async function runTurn(
       status: "error",
     });
     reply = [{ type: "text", text: templates(lang).dbFailed }];
+    failed = "db";
   }
   const turn = { input, reply, steps, createdAt: nowMs };
   try {
-    return { turn: await recordTurn(sessionId, turn), conflict: false };
+    return { turn: await recordTurn(sessionId, turn), conflict: false, failed };
   } catch {
-    return { turn: { ...turn, id: 0 }, conflict: false };
+    return { turn: { ...turn, id: 0 }, conflict: false, failed };
   }
 }

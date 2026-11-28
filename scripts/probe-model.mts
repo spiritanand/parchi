@@ -87,11 +87,18 @@ const CASES: Case[] = [
   },
   {
     message: "ek PS5 bhej do",
-    actions: ["add_items", "none"],
-    check: (p) =>
-      p.lines.every((l) => l.skuIds.length === 0)
-        ? null
-        : `expected no sku ids, got ${p.lines.flatMap((l) => l.skuIds).join(",")}`,
+    actions: ["add_items"],
+    lines: [{ ids: [] }],
+  },
+  {
+    message: "2 kilo aata aur ek PS5 bhej do",
+    actions: ["add_items"],
+    lines: [{ ids: ["atta-loose"], qty: 2 }, { ids: [] }],
+  },
+  {
+    message: "ek iphone aur 2 kilo aata",
+    actions: ["add_items"],
+    lines: [{ ids: [] }, { ids: ["atta-loose"], qty: 2 }],
   },
   {
     message: "2 packets of bread and a dozen eggs",

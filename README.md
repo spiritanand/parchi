@@ -76,12 +76,12 @@ The tool names are the labels shown in the agent steps panel. Each one is ordina
 | | The model proposes | Code decides |
 |---|---|---|
 | Intent | One of the seven actions | Corrects an action that does not fit the message. A "confirm" or "checkout" that names items becomes `add_items`. A "cancel" that names items removes only those items. |
-| Items | Catalog ids for each item, up to three when a word fits several | Drops any id that is not in the catalog. One id goes to the cart. Several ids become one question with buttons. |
+| Items | Catalog ids for each item, up to three when a word fits several | Drops any id that is not in the catalog. One id goes to the cart. Several ids become one question with buttons. An item with no catalog match is named back ("\"PS5\" hamare paas nahi milta."). Typing the answer to one question keeps the other open questions. |
 | Quantity | A number for each item | Loose items: 250 g to 25 kg in 250 g steps. Packed items: 1 to 24 whole pieces. Anything else is refused with a reason. |
-| Stock | Nothing | Reads stock on every message, finds substitutes in the same group, and checks again when the bill is built and when it is confirmed. |
+| Stock | Nothing | Reads stock on every message, finds substitutes in the same group (a substitute sold in a different unit, such as a 5 kg pack for loose atta, is offered at quantity 1), and checks again when the bill is built and when it is confirmed. |
 | Prices and totals | Nothing | Every price comes from the catalog and every total is computed in code. |
-| Language | A label | A message is Hindi only if it contains Devanagari letters. Otherwise the label picks Hinglish or English. |
-| Placing the order | Can say "confirm" | A bill can be confirmed only on a later turn than the one that built it, within 10 minutes, and only if the total has not changed. A bill that is confirmed twice places one order. |
+| Language | A label, which code does not use | A message with Devanagari letters is Hindi. A Roman-letter message with a common Hindi word ("ek", "aur", "bhej", "chahiye", "hai") is Hinglish, and one whose other words are English ("please", "add", "and", "of") is English. A message with neither, such as a bare item name, keeps the language of the conversation. |
+| Placing the order | Can say "confirm" | A bill can be confirmed only on a later turn than the one that built it, within 10 minutes, and only if the total has not changed. A bill that is confirmed twice places one order. The emptied cart is saved before the order is written, so a confirm that overlaps another change to the same cart places nothing. |
 | Reply text | Nothing | Every reply is a template (in three languages) or a card. |
 
 The customer's message is sent to the model marked as untrusted data, and messages over 500 characters are not sent at all. If a message does talk the model into something, the most it can return is one of the seven actions and some catalog ids. There is no field for a price or a discount. The one text field, the customer's word for an item, is shown back only when it matches what the customer typed.
@@ -107,9 +107,11 @@ p90 is the time within which 90% of calls finished.
 - "a dozen eggs" became 12 packs of 12 eggs.
 - "do thums up" read "do" as the English verb and lost the quantity of 2.
 - "maggi hai kya?" (do you have Maggi?) returned the right action with no item.
-- English messages were labelled Hinglish.
+- English messages were labelled Hinglish. This came back in live use, so the reply language is now decided in code (see the table above).
 
 After the fixes, gpt-oss-120b was run again on its own, on what were by then 36 messages, each sent twice: 72/72 correct, median 834 ms, p90 1,172 ms, slowest 4,012 ms. The other two models were not re-run on the final prompt, so their rows above describe the first prompt only.
+
+The prompt changed once more after a code review (a product the shop does not carry now comes back as a line with no item, so the customer is told it is not stocked). On the current prompt and 38 messages, each sent twice, gpt-oss-120b got 74/76: median 786 ms, p90 1,177 ms, slowest 1,931 ms. Both misses were the same message, "paav kilo jeera nahi, paav kilo besan chahiye", read as a quantity change instead of an add. The order still came out right: besan was added and jeera was not.
 
 **The decision**
 
@@ -189,7 +191,7 @@ Step 3 must be a separate call from step 2, and it does not go through the model
 | `order` | `{ id, lines, total }` or `null` | After a confirm that placed the order. |
 | `next` | string | Always. A plain-English hint for the next call. |
 
-Each line is `{ name, qty, amount }`. Amounts and totals are whole rupees. Errors come back as `{ "error": ... }`: `invalid_input` and `invalid_phone` with status 400, and `busy_retry` with status 409 when two calls for the same number overlap.
+Each line is `{ name, qty, amount }`. Amounts and totals are whole rupees. Errors come back as `{ "error": ... }`: `invalid_input` and `invalid_phone` with status 400, `busy_retry` with status 409 when two calls for the same number overlap, and with status 503 `model_unavailable` when the language model did not answer (nothing changed) or `server_error` when the database failed. On a 409 or 503, send the same call again.
 
 Two more routes help an agent find its way:
 
