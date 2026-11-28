@@ -34,13 +34,26 @@ const LANG_LABEL: Record<string, string> = {
   english: "English",
 };
 
-export default async function Shop() {
-  const [orders, outOfStock] = await Promise.all([
+export default async function Shop({ searchParams }: PageProps<"/shop">) {
+  const [orders, outOfStock, params] = await Promise.all([
     listOrders(),
     getOutOfStock(),
+    searchParams,
   ]);
+  const showAll = params.view === "all";
   const today = dayFormat.format(Date.now());
-  const newCount = orders.filter((o) => o.status === "new").length;
+  const newOrders = orders.filter((o) => o.status === "new");
+  const newCount = newOrders.length;
+  const shown = showAll ? orders : newOrders;
+  const tabs = [
+    { href: "/shop", label: "New", count: newCount, active: !showAll },
+    {
+      href: "/shop?view=all",
+      label: "All",
+      count: orders.length,
+      active: showAll,
+    },
+  ];
   const todayTotal = orders
     .filter((o) => dayFormat.format(o.createdAt) === today)
     .reduce((sum, o) => sum + o.total, 0);
@@ -77,6 +90,34 @@ export default async function Shop() {
           <ResetButton />
         </div>
 
+        {orders.length > 0 && (
+          <nav
+            aria-label="Orders shown"
+            className="mb-6 inline-flex rounded-md border border-line-strong p-0.5"
+          >
+            {tabs.map((tab) => (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                scroll={false}
+                aria-current={tab.active ? "page" : undefined}
+                className={`inline-flex h-8.5 items-center gap-1.5 rounded-[4px] px-3 text-meta font-medium whitespace-nowrap transition-colors ${
+                  tab.active
+                    ? "bg-ink text-paper"
+                    : "text-ink-2 hover:bg-wash hover:text-ink"
+                }`}
+              >
+                {tab.label}
+                <span
+                  className={`tabular-nums ${tab.active ? "text-paper/70" : "text-muted"}`}
+                >
+                  {tab.count}
+                </span>
+              </Link>
+            ))}
+          </nav>
+        )}
+
         {orders.length === 0 ? (
           <p className="max-w-[60ch] pb-12 text-base leading-relaxed text-ink-2">
             Orders confirmed in the chat appear here within a couple of seconds.{" "}
@@ -84,9 +125,21 @@ export default async function Shop() {
               Open the order chat
             </Link>
           </p>
+        ) : shown.length === 0 ? (
+          <p className="max-w-[60ch] pb-12 text-base leading-relaxed text-ink-2">
+            Nothing waiting to be packed. New orders appear here within a couple
+            of seconds.{" "}
+            <Link
+              href="/shop?view=all"
+              scroll={false}
+              className="link whitespace-nowrap"
+            >
+              See all orders
+            </Link>
+          </p>
         ) : (
           <ul className="grid items-start gap-x-5 gap-y-6 pb-14 sm:grid-cols-2 lg:grid-cols-3">
-            {orders.map((order) => {
+            {shown.map((order) => {
               const isNew = order.status === "new";
               return (
                 <li key={order.id} className="parchi flex flex-col gap-3.5">
