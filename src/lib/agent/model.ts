@@ -68,7 +68,7 @@ lang: the language of the customer message.
 - "hinglish": Roman letters with at least one Hindi word ("bhej do", "chahiye", "ek", "kilo aata", "hai kya").
 
 lines: one entry for each distinct item the customer mentions, in order. add_items, set_qty and ask_item always list the items they are about ("maggi hai kya?" is ask_item with one line for maggi). Empty only for checkout, confirm, cancel and none.
-- said: the customer's own words for that item, copied, at most 40 characters.
+- said: the customer's own word or words for the item itself, copied, at most 40 characters. Leave out the quantity and filler words: for "ek doodh bhi" said is "doodh"; for "2 kilo aata bhej do" said is "aata".
 - skuIds: the catalog ids that match.
   - Exactly one id when the message identifies one catalog item.
   - Two or three ids when several catalog items fit equally well and the message does not say which one (for example "doodh" or "ek doodh" is all three milks). Do not guess between them.
