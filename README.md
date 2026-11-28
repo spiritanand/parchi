@@ -2,7 +2,7 @@
 
 Parchi is an order desk for a kirana (an Indian neighbourhood grocery shop): the customer types the order the way they would say it at the counter, and the shopkeeper gets it on a board with stock checked and the bill added up.
 
-Live demo: https://parchi-lyart.vercel.app
+Live demo: https://parchi.zwala.dev
 
 ![The order chat. On the left a customer orders in Hinglish and gets a cart and two substitutes for Maggi, which is out of stock. On the right the agent steps panel lists the model's action and each check the code ran.](docs/screenshots/order-chat.jpeg)
 
