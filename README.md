@@ -138,10 +138,10 @@ A customer's AI assistant can order through the same desk. There is one open end
 
 > The phone number is not verified. There is no OTP (one-time passcode), no API key and no rate limit, so anyone who sends a number can read and change that number's open cart and place its order. This is a limitation of the MVP. It is acceptable for a demo with no payments and not for a real shop.
 
-The examples use a local server. Replace `BASE` with the live URL once there is one.
+The examples use the live demo. For a local server, set `BASE=http://localhost:3000`.
 
 ```sh
-BASE=http://localhost:3000
+BASE=https://parchi.zwala.dev
 
 # 1. Send the order in plain words
 curl -s $BASE/api/v1/message \
